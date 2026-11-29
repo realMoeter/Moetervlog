@@ -123,8 +123,8 @@ The app reminds you when the last backup is 5 days old or more. *Restore from ba
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v17'` in `sw.js` → `v18`,
-   and `const APP_VERSION = 17` at the top of `app.js` → `18`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v18'` in `sw.js` → `v19`,
+   and `const APP_VERSION = 18` at the top of `app.js` → `19`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 

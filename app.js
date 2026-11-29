@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 17;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 18;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -1138,6 +1138,16 @@ function wireStatusRows(pid, f) {
   update();
 }
 
+/** Entries of one ID on one day ("✓ today: weight 23.4 · molt yes") – so you see what is already there */
+const entriesOn = (pid, aid, day) => db.events.filter(e => e.projectId === pid && e.animalId === aid && e.kind !== 'trait' && e.date === day)
+  .sort((a, b) => ((a.time || '') + a.createdAt).localeCompare((b.time || '') + b.createdAt));
+function savedOn(pid, aid, day) {
+  const evs = entriesOn(pid, aid, day);
+  if (!evs.length) return '';
+  return `<p class="saved-round">✓ ${day === todayStr() ? 'today' : 'on ' + esc(day)}: ${evs.map(e => `<b>${esc(e.feature)}</b>${e.value ? ' <b>' + esc(e.value) + '</b>' : ''}`).join(' · ')}</p>`;
+}
+const idsWithEntriesOn = (pid, ids, day) => new Set(ids.filter(id => entriesOn(pid, id, day).length));
+
 /* ----- Strip of IDs in the edit dialogs -----
    When you add a status or edit the details of ONE ID, a strip at the top shows all IDs
    of the view you came from (opened group, filters, search – same order as the list).
@@ -1156,7 +1166,8 @@ function stripHtml(seq, cur) {
     <button type="button" class="strip-arrow" data-step="-1" aria-label="Previous ID">‹</button>
     <div class="strip-scroll">${seq.map(id => {
       const a = animal(id);
-      return a ? `<button type="button" class="strip-id ${id === cur ? 'cur' : ''} ${statusOf(a)}" data-go="${id}">${esc(a.code)}</button>` : '';
+      const done = seq.done && seq.done.has(id);
+      return a ? `<button type="button" class="strip-id ${id === cur ? 'cur' : ''} ${statusOf(a)} ${done ? 'done' : ''}" data-go="${id}">${esc(a.code)}${done ? '<i class="tick" aria-label="saved">✓</i>' : ''}</button>` : '';
     }).join('')}</div>
     <button type="button" class="strip-arrow" data-step="1" aria-label="Next ID">›</button>`;
 }
@@ -1224,6 +1235,8 @@ function wireStrip(f, pid, seq, cur, leave, open) {
 function addStatusDialog(pid, aids, carry = {}, seq = null) {
   const single = aids.length === 1;
   if (single && !seq) seq = stripIds(pid, aids[0]);
+  const day = carry.date || todayStr();
+  if (single) seq.done = idsWithEntriesOn(pid, seq, day);   // ✓ in the strip
   const label = single ? codeOf(aids[0]) : `${aids.length} IDs`;
   const read = (fd, f) => {
     const fs = fd.getAll('feature').map(x => x.trim()), vs = fd.getAll('value').map(x => x.trim());
@@ -1259,7 +1272,7 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
   let dirty = false;   // did you type / choose something for THIS ID?
   modal({
     title: `add status · ${label}`, okText: 'Save',
-    body: statusRowsFields(pid, carry),
+    body: (single ? savedOn(pid, aids[0], day) : '') + statusRowsFields(pid, carry),
     onOpen: f => {
       wireStatusRows(pid, f);
       f.oninput = () => { dirty = true; };
@@ -1277,7 +1290,14 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
         next => addStatusDialog(pid, [next], carry, seq));
     },
     onOk: fd => {
-      const d = read(fd, $('#dlgForm')), err = problem(d);
+      const d = read(fd, $('#dlgForm'));
+      if (!dirty && d.onlyCarried) {   // end of a round, nothing new typed: everything is saved already
+        render();
+        const n = idsWithEntriesOn(pid, seq || [], d.date).size;
+        if (n) toast(`Done – ${n} ID${n === 1 ? ' has' : 's have'} entries on this day`);
+        return true;
+      }
+      const err = problem(d);
       if (err) { toast(err); return false; }
       const n = store(d);
       ui.selecting = false; ui.selected.clear(); render();

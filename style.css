@@ -353,3 +353,11 @@ input::placeholder, textarea::placeholder { text-transform: lowercase; }
 /* messages while a window is open: at the top, so they never cover the buttons */
 dialog #toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; transform: translateX(-50%) translateY(-20px); }
 dialog #toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ✓ on IDs that got entries in this round + what is already saved for the current ID */
+.strip-id .tick {
+  position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-style: normal; font-size: .72rem; font-family: system-ui, sans-serif;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+.saved-round { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: .9rem; }
