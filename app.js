@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 16;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 17;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -200,7 +200,10 @@ const I = {
 
 let toastTimer;
 function toast(msg) {
-  const t = $('#toast');
+  const t = $('#toast'), dlg = $('#dlg');
+  // an open window lies above everything else – so the message has to go into the window layer
+  const home = dlg.open ? dlg : document.body;
+  if (t.parentElement !== home) home.appendChild(t);
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
@@ -1107,7 +1110,10 @@ function wireStatusRows(pid, f) {
       ? '“death” marks the ID as dead on this date (shared by all its projects).' : '';
   };
   const wireRow = r => {
-    r.querySelector('[name=feature]').addEventListener('input', () => { delete r.dataset.carried; update(); });
+    const use = () => { delete r.dataset.carried; };   // a carried line counts once you touch it
+    r.querySelector('[name=feature]').addEventListener('input', () => { use(); update(); });
+    r.querySelector('[name=feature]').addEventListener('focus', use);
+    r.querySelector('[name=value]').addEventListener('input', use);
     r.querySelector('.srow-x').onclick = () => {
       if (rows().length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => { i.value = ''; });
       f.oninput && f.oninput({ target: r });
@@ -1225,6 +1231,7 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
     return {
       // a line taken over from the previous ID only counts if you entered a value for it
       lines: fs.map((feature, i) => ({ feature, value: vs[i] || '', skip: carried[i] && !vs[i] })),
+      onlyCarried: carried.length > 0 && carried.every((c, i) => c && !vs[i]),
       features: fs.filter(Boolean),
       date: fd.get('date'), time: fd.get('time'), note: fd.get('note').trim(),
     };
@@ -1232,7 +1239,8 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
   /** returns an error text, or '' if the entry can be saved */
   const problem = d => {
     if (d.lines.some(l => !l.feature && l.value)) return 'A value has no status – please add the status';
-    if (!d.lines.some(l => l.feature && !l.skip)) return 'Please enter a status or a value';
+    if (d.onlyCarried) return 'Type a value – or tap a faded status to save it without value';
+    if (!d.lines.some(l => l.feature && !l.skip)) return 'Please enter a status';
     if (!d.date) return 'Please enter a date';
     return '';
   };
@@ -1570,6 +1578,9 @@ function render() {
 }
 
 migrateData();   // one-time update of data from older versions (properties → per project)
+// when a window closes, its message moves back to the page so it stays visible
+$('#dlg').addEventListener('close', () => document.body.appendChild($('#toast')));
+
 window.addEventListener('hashchange', () => {
   if (!afterNav) closeModal();   // switching IDs in the strip keeps the window open
   render();

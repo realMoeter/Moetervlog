@@ -347,3 +347,9 @@ label, legend, .btn, .fab, .seg button, .menu-item, .eyebrow, h3, .fsec-t, .fact
 input, select, textarea, option, b, strong { text-transform: none; }
 input::placeholder, textarea::placeholder { text-transform: lowercase; }
 #toast::first-letter { text-transform: lowercase; }
+
+/* lines taken over from the previous ID: faded until you tap the status or type a value */
+.srow[data-carried] [name=feature] { opacity: .5; font-style: italic; }
+/* messages while a window is open: at the top, so they never cover the buttons */
+dialog #toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; transform: translateX(-50%) translateY(-20px); }
+dialog #toast.show { transform: translateX(-50%) translateY(0); }
