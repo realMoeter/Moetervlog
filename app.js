@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 15;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 16;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -237,17 +237,20 @@ function modal({ title, body, okText = 'Save', danger = false, onOk, onOpen }) {
   stripBox().innerHTML = '';
   f.oninput = null; dlg.ontouchstart = null; dlg.ontouchend = null;
   f.classList.remove('slide-next', 'slide-prev');
+  if (!stripNav) removeGhost();
   f.onsubmit = e => {
     e.preventDefault();
     const r = onOk ? onOk(new FormData(f), f) : true;
     if (r !== false && dlg.open) dlg.close();
   };
   f.querySelector('[data-cancel]').onclick = () => dlg.close();
-  if (dlg.open) dlg.close();
-  dlg.showModal();
+  if (dlg.open && !stripNav) dlg.close();   // switching IDs in the strip: the window stays open
+  if (!dlg.open) dlg.showModal();
   if (onOpen) onOpen(f);
 }
-function closeModal() { const d = $('#dlg'); if (d.open) d.close(); }
+function closeModal() { const d = $('#dlg'); removeGhost(); if (d.open) d.close(); }
+/** the copy of the previous window that the next one slides over */
+function removeGhost() { const g = $('#dlgGhost'); if (g) g.remove(); }
 
 function confirmBox(title, text, okText, fn) {
   modal({ title, body: `<p>${text}</p>`, okText, danger: true, onOk: () => { fn(); } });
@@ -1065,6 +1068,70 @@ function wireStatusFields(pid, f) {
   update();
 }
 
+/* ----- Several status lines in "add status" -----
+   Each line = status + value. Date, time and note are shared. With the strip, the status
+   types of all lines are kept for the next ID (only the values are empty again). */
+let rowSeq = 0;
+function statusRow(feature = '', carried = false) {
+  const i = ++rowSeq;
+  return `<div class="srow"${carried ? ' data-carried="1"' : ''}>
+    <label><span>status <span class="req">*</span></span><input name="feature" list="dl-features" autocomplete="off" value="${esc(feature)}" placeholder="e.g. molt"></label>
+    <label>value<input name="value" list="dl-v${i}" autocomplete="off" placeholder="e.g. 23.4"></label>
+    <button type="button" class="srow-x" aria-label="Remove this line">×</button>
+    <datalist id="dl-v${i}"></datalist>
+  </div>`;
+}
+function statusRowsFields(pid, carry) {
+  const p = project(pid);
+  const feats = carry.features && carry.features.length ? carry.features : [''];
+  return `
+    <div class="chips" id="quick">${p.features.map(f => `<button type="button" class="chip" data-f="${esc(f)}">${esc(f)}</button>`).join('')}</div>
+    <div id="srows">${feats.map(ft => statusRow(ft, !!ft)).join('')}</div>
+    <button type="button" class="btn sm" id="addRow">+ another status</button>
+    <div class="row2">
+      <label>date<input type="date" name="date" required value="${esc(carry.date || todayStr())}"></label>
+      <label>time<input type="time" name="time" value="${esc(carry.time == null ? nowTime() : carry.time)}"></label>
+    </div>
+    <label>note<textarea name="note" rows="2"></textarea></label>
+    <p class="hint" id="deathHint"></p>
+    ${datalist('dl-features', p.features)}`;
+}
+function wireStatusRows(pid, f) {
+  const rows = () => [...f.querySelectorAll('.srow')];
+  const update = () => {
+    rows().forEach(r => {
+      const ft = r.querySelector('[name=feature]').value;
+      r.querySelector('datalist').innerHTML = valuesFor(pid, ft).map(v => `<option value="${esc(v)}">`).join('');
+    });
+    f.querySelector('#deathHint').textContent = rows().some(r => isDeathFeature(r.querySelector('[name=feature]').value))
+      ? '“death” marks the ID as dead on this date (shared by all its projects).' : '';
+  };
+  const wireRow = r => {
+    r.querySelector('[name=feature]').addEventListener('input', () => { delete r.dataset.carried; update(); });
+    r.querySelector('.srow-x').onclick = () => {
+      if (rows().length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => { i.value = ''; });
+      f.oninput && f.oninput({ target: r });
+      update();
+    };
+  };
+  const addRow = (feature = '') => {
+    f.querySelector('#srows').insertAdjacentHTML('beforeend', statusRow(feature));
+    const r = rows().pop(); wireRow(r); update(); return r;
+  };
+  rows().forEach(wireRow);
+  f.querySelector('#addRow').onclick = () => addRow().querySelector('[name=feature]').focus();
+  // quick buttons: fill the first empty line, or add a new line
+  f.querySelectorAll('#quick [data-f]').forEach(b => b.onclick = () => {
+    let r = rows().find(x => !x.querySelector('[name=feature]').value.trim());
+    if (!r) r = addRow();
+    r.querySelector('[name=feature]').value = b.dataset.f;
+    delete r.dataset.carried;
+    update();
+    r.querySelector('[name=value]').focus();
+  });
+  update();
+}
+
 /* ----- Strip of IDs in the edit dialogs -----
    When you add a status or edit the details of ONE ID, a strip at the top shows all IDs
    of the view you came from (opened group, filters, search – same order as the list).
@@ -1100,6 +1167,12 @@ function wireStrip(f, pid, seq, cur, leave, open) {
     if (!id || id === cur) return;
     if (leave() === false) return;
     stripNav = { dir: dir || (seq.indexOf(id) > seq.indexOf(cur) ? 1 : -1), scroll: sc.scrollLeft };
+    // keep a picture of the current window in place – the next one slides over it
+    removeGhost();
+    const r = f.getBoundingClientRect(), ghost = f.cloneNode(true);
+    ghost.id = 'dlgGhost'; ghost.removeAttribute('class'); ghost.inert = true;
+    Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0 });
+    dlg.appendChild(ghost);
     afterNav = () => open(id);
     location.replace(`#/p/${pid}/a/${id}`);   // replace: the back button does not walk through every ID
   };
@@ -1117,7 +1190,13 @@ function wireStrip(f, pid, seq, cur, leave, open) {
   if (stripNav) {
     sc.scrollLeft = stripNav.scroll;
     requestAnimationFrame(() => sc.scrollTo({ left: target, behavior: 'smooth' }));
+    void f.offsetWidth;   // restart the animation
     f.classList.add(stripNav.dir > 0 ? 'slide-next' : 'slide-prev');
+    const ghost = $('#dlgGhost');
+    if (ghost) ghost.classList.add('ghost-under');
+    const done = () => { removeGhost(); f.classList.remove('slide-next', 'slide-prev'); dlg.scrollLeft = 0; };
+    f.addEventListener('animationend', done, { once: true });
+    setTimeout(done, 600);   // in case the animation does not run
     stripNav = null;
   } else sc.scrollLeft = target;
 
@@ -1140,37 +1219,61 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
   const single = aids.length === 1;
   if (single && !seq) seq = stripIds(pid, aids[0]);
   const label = single ? codeOf(aids[0]) : `${aids.length} IDs`;
-  const read = fd => ({ feature: fd.get('feature').trim(), value: fd.get('value').trim(), date: fd.get('date'), time: fd.get('time'), note: fd.get('note').trim() });
-  const store = d => {
-    aids.forEach(aid => {
-      if (isDeathFeature(d.feature)) animal(aid).deathOn = d.date;
-      db.events.push(Object.assign({ id: uid(), projectId: pid, animalId: aid, createdAt: new Date().toISOString() }, d));
-    });
-    addFeature(project(pid), d.feature); touch(pid); save();
+  const read = (fd, f) => {
+    const fs = fd.getAll('feature').map(x => x.trim()), vs = fd.getAll('value').map(x => x.trim());
+    const carried = f ? [...f.querySelectorAll('.srow')].map(r => r.dataset.carried === '1') : [];
+    return {
+      // a line taken over from the previous ID only counts if you entered a value for it
+      lines: fs.map((feature, i) => ({ feature, value: vs[i] || '', skip: carried[i] && !vs[i] })),
+      features: fs.filter(Boolean),
+      date: fd.get('date'), time: fd.get('time'), note: fd.get('note').trim(),
+    };
   };
+  /** returns an error text, or '' if the entry can be saved */
+  const problem = d => {
+    if (d.lines.some(l => !l.feature && l.value)) return 'A value has no status – please add the status';
+    if (!d.lines.some(l => l.feature && !l.skip)) return 'Please enter a status or a value';
+    if (!d.date) return 'Please enter a date';
+    return '';
+  };
+  const store = d => {
+    const lines = d.lines.filter(l => l.feature && !l.skip);
+    aids.forEach(aid => lines.forEach(l => {
+      if (isDeathFeature(l.feature)) animal(aid).deathOn = d.date;
+      db.events.push({ id: uid(), projectId: pid, animalId: aid, createdAt: new Date().toISOString(),
+        feature: l.feature, value: l.value, date: d.date, time: d.time, note: d.note });
+    }));
+    lines.forEach(l => addFeature(project(pid), l.feature));
+    touch(pid); save();
+    return lines.length;
+  };
+  const saved = n => toast(n > 1 ? `${n} entries saved for ${label}` : `Saved for ${label}`);
   let dirty = false;   // did you type / choose something for THIS ID?
   modal({
     title: `add status · ${label}`, okText: 'Save',
-    body: statusFields(pid, carry),
+    body: statusRowsFields(pid, carry),
     onOpen: f => {
-      wireStatusFields(pid, f);
+      wireStatusRows(pid, f);
       f.oninput = () => { dirty = true; };
       f.querySelectorAll('#quick [data-f]').forEach(b => b.addEventListener('click', () => { dirty = true; }));
       if (single && seq.length > 1) wireStrip(f, pid, seq, aids[0],
         () => {
-          const d = read(new FormData(f));
-          if (dirty) {
-            if (!d.feature || !d.date) { toast('Status or date missing – not saved'); return false; }
-            store(d); toast(`Saved for ${label}`);
+          const d = read(new FormData(f), f);
+          if (dirty && d.lines.some(l => (l.feature && !l.skip) || l.value)) {
+            const err = problem(d);
+            if (err) { toast(`${err} – not saved`); return false; }
+            saved(store(d));
           }
-          carry = { feature: d.feature, date: d.date, time: d.time };
+          carry = { features: d.features, date: d.date, time: d.time };
         },
         next => addStatusDialog(pid, [next], carry, seq));
     },
     onOk: fd => {
-      store(read(fd));
+      const d = read(fd, $('#dlgForm')), err = problem(d);
+      if (err) { toast(err); return false; }
+      const n = store(d);
       ui.selecting = false; ui.selected.clear(); render();
-      toast(`Saved for ${label}`);
+      saved(n);
     },
   });
 }
@@ -1468,7 +1571,8 @@ function render() {
 
 migrateData();   // one-time update of data from older versions (properties → per project)
 window.addEventListener('hashchange', () => {
-  closeModal(); render();
+  if (!afterNav) closeModal();   // switching IDs in the strip keeps the window open
+  render();
   if (afterNav) { const f = afterNav; afterNav = null; f(); }   // next ID from the strip
 });
 render();
