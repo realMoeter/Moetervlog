@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 21;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 22;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -413,7 +413,7 @@ function renderProject(pid, group = null) {
     <section class="wrap">
       ${p.closedAt ? `<div class="notice"><span>Closed on <b>${esc(p.closedAt)}</b> – you can still edit and export.</span><button class="btn sm" id="reopenBtn">Reopen</button></div>` : ''}
       <div class="toolbar">
-        <input type="search" id="search" placeholder="Search ID or colour mark…" value="${esc(ui.search)}" autocomplete="off">
+        <input type="search" id="search" placeholder="Search ID…" value="${esc(ui.search)}" autocomplete="off">
         <button class="btn" id="filterBtn">${I.filter}<span>Filter</span><span class="badge" id="fbadge"></span></button>
       </div>
       ${inGroup ? '' : `
@@ -456,7 +456,7 @@ function visibleMembers(pid, { ignoreFilters = false, skipFilter = false } = {})
   return membersOf(pid)
     .map(m => ({ m, a: animal(m.animalId), ev: idx[m.animalId] || [] }))
     .filter(x => x.a)
-    .filter(x => !q || x.a.code.toLowerCase().includes(q) || traitSummary(pid, x.m).toLowerCase().includes(q))
+    .filter(x => !q || x.a.code.toLowerCase().includes(q))   // search finds IDs only
     .filter(x => ignoreFilters || skipFilter || matchFilter(x, p.filter))
     .filter(x => og === null || groupKey(x, p.groupBy) === og)
     .sort((x, y) => x.a.code.localeCompare(y.a.code, undefined, { numeric: true }));

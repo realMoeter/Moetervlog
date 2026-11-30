@@ -84,7 +84,7 @@ Done – the app now opens from the home screen, also in the lab without Wi-Fi.
 - **Several statuses at once**: in *Add status* tap **+ another status** (or several quick buttons) – each line is
   status + value, date/time/note are shared. With the strip, all lines are kept for the next ID (values empty).
 - **Properties** (colour mark, sex, …): lasting details of an animal **in this project**. Every project has its own list and its own values.
-  They appear on the ID page, in the ID list (and the search finds them), as filter "Property is", and as own columns in `…_ids.csv`.
+  They appear on the ID page, in the ID list, as filter "Property is", and as own columns in `…_ids.csv`.
   Change them via *Edit details* or for many IDs at once: hold → select → **Set…**. Every change is written into the history
   with its date (e.g. "colour mark: red-blue – changed from yellow"), so re-marking after a molt stays traceable.
   Manage the list of this project: project menu ⋮ → *Properties*, or a new one directly in *Edit details*.
@@ -126,8 +126,8 @@ The app reminds you when the last backup is 5 days old or more. *Restore from ba
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v21'` in `sw.js` → `v22`,
-   and `const APP_VERSION = 21` at the top of `app.js` → `22`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v22'` in `sw.js` → `v23`,
+   and `const APP_VERSION = 22` at the top of `app.js` → `23`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 

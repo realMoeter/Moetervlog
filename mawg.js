@@ -93,7 +93,7 @@
       { target: '.dish', text: 'Each dot is one ID – filled = alive, ring = dead. Tap a tile to open it. Hold it to select all its living IDs at once.' },
       { target: '#dotMode', text: 'Switch the dots to the colour marks – handy at the shelf.' },
       { target: '.idrow', text: 'Tap an ID to open it. Hold one to select several – then add one status to all of them.' },
-      { target: '#search', text: 'Search by ID or colour mark.' },
+      { target: '#search', text: 'Search for an ID.' },
       { target: '#filterBtn', text: 'Filter: tap the values you want. Several in one row = any of them, different rows = all must match.' },
       { target: '#fab', text: 'New ID: you get an automatic 4-character ID – or type your own.' },
       { target: '#topbar [aria-label="Export CSV"]', text: 'Export: two CSV files – one row per ID, and one row per entry (best for R).' },
