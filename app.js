@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 22;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 23;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -239,7 +239,7 @@ function modal({ title, body, okText = 'Save', danger = false, onOk, onOpen }) {
     </div>`;
   // reset what the previous dialog left behind (strip, handlers, slide animation)
   stripBox().innerHTML = '';
-  f.oninput = null; dlg.ontouchstart = null; dlg.ontouchend = null;
+  f.oninput = null; dlg.ontouchstart = null; dlg.ontouchend = null; dlg.onkeydown = null;
   f.classList.remove('slide-next', 'slide-prev');
   if (!stripNav) removeGhost();
   f.onsubmit = e => {
@@ -1189,10 +1189,10 @@ function wireStrip(f, pid, seq, cur, leave, open) {
   const box = stripBox(), dlg = $('#dlg');
   box.innerHTML = stripHtml(seq, cur);
   const sc = box.querySelector('.strip-scroll');
-  const goTo = (id, dir) => {
+  const goTo = (id, dir, byKey = false) => {
     if (!id || id === cur) return;
     if (leave() === false) return;
-    stripNav = { dir: dir || (seq.indexOf(id) > seq.indexOf(cur) ? 1 : -1), scroll: sc.scrollLeft };
+    stripNav = { dir: dir || (seq.indexOf(id) > seq.indexOf(cur) ? 1 : -1), scroll: sc.scrollLeft, byKey };
     // keep a picture of the current window in place – the next one slides over it
     removeGhost();
     const r = f.getBoundingClientRect(), ghost = f.cloneNode(true);
@@ -1202,7 +1202,7 @@ function wireStrip(f, pid, seq, cur, leave, open) {
     afterNav = () => open(id);
     location.replace(`#/p/${pid}/a/${id}`);   // replace: the back button does not walk through every ID
   };
-  const step = d => { const i = seq.indexOf(cur) + d; if (i >= 0 && i < seq.length) goTo(seq[i], d); };
+  const step = (d, byKey) => { const i = seq.indexOf(cur) + d; if (i >= 0 && i < seq.length) goTo(seq[i], d, byKey); };
   box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goTo(b.dataset.go));
   box.querySelectorAll('[data-step]').forEach(b => {
     const d = +b.dataset.step, i = seq.indexOf(cur) + d;
@@ -1223,6 +1223,11 @@ function wireStrip(f, pid, seq, cur, leave, open) {
     const done = () => { removeGhost(); f.classList.remove('slide-next', 'slide-prev'); dlg.scrollLeft = 0; };
     f.addEventListener('animationend', done, { once: true });
     setTimeout(done, 600);   // in case the animation does not run
+    // switched with the keyboard: cursor straight into the first value field → type, Alt+→, type …
+    if (stripNav.byKey) {
+      const first = f.querySelector('.srow [name=value]') || f.querySelector('input:not([type=hidden]):not([type=checkbox])');
+      if (first) first.focus();
+    }
     stripNav = null;
   } else sc.scrollLeft = target;
 
@@ -1237,6 +1242,15 @@ function wireStrip(f, pid, seq, cur, leave, open) {
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     x0 = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  };
+
+  // keyboard (computer): ← / → when you are not typing in a field, Alt + ← / → always
+  dlg.onkeydown = e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const typing = e.target.closest && e.target.closest('input, textarea, select');
+    if (typing && !e.altKey) return;   // in a field the arrows move the cursor
+    e.preventDefault();
+    step(e.key === 'ArrowRight' ? 1 : -1, true);
   };
 }
 

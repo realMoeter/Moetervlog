@@ -103,7 +103,7 @@
       { target: '.facts', text: 'The details of this ID. Group and properties belong to this project – origin, collecting date and death are shared by all projects.' },
       { target: '#editBtn', text: 'Change the details here. Property changes go into the history with their date.' },
       { target: '.timeline', text: 'The history in this project. Tap an entry to fix or delete it.' },
-      { target: '#fab', text: 'Add status: several lines at once. The strip on top takes you from ID to ID – swipe or use the arrows. What you type is saved when you switch.' },
+      { target: '#fab', text: 'Add status: several lines at once. The strip on top takes you from ID to ID – swipe or use the arrows. What you type is saved when you switch. On a computer: arrow keys, or Alt + arrow keys while typing.' },
     ],
   };
 

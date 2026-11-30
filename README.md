@@ -79,7 +79,7 @@ Done – the app now opens from the home screen, also in the lab without Wi-Fi.
   Tap an entry to edit or delete it.
 - **Going through many IDs** (e.g. weighing a whole dish): in *Add status* and *Edit details* a strip at the top shows
   all IDs of the view you came from (opened group, filters, search). Tap an ID, use ‹ ›, or swipe left/right
-  (anywhere on the window). What you typed is **saved automatically** before switching; status type, date and time
+  (anywhere on the window) – on a computer use the **arrow keys** (← →; while typing in a field: **Alt + ← →**). What you typed is **saved automatically** before switching; status type, date and time
   are kept for the next ID, so you only type the value. Dead IDs are included, marked with † and a dashed frame.
 - **Several statuses at once**: in *Add status* tap **+ another status** (or several quick buttons) – each line is
   status + value, date/time/note are shared. With the strip, all lines are kept for the next ID (values empty).
@@ -126,8 +126,8 @@ The app reminds you when the last backup is 5 days old or more. *Restore from ba
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v22'` in `sw.js` → `v23`,
-   and `const APP_VERSION = 22` at the top of `app.js` → `23`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v23'` in `sw.js` → `v24`,
+   and `const APP_VERSION = 23` at the top of `app.js` → `24`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 
