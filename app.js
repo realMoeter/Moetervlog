@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 18;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 20;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -195,6 +195,7 @@ const I = {
   filter: svg('<path d="M3 6h18M6 12h12M10 18h4"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   check: svg('<path d="M5 12l5 5L20 7"/>'),
+  help: svg('<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/>'),
   logo: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>'),
 };
 
@@ -282,8 +283,15 @@ function onPress(el, onTap, onLong) {
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 
+/** which page is shown – Mawg explains this page when you tap "?" */
+function currentPage() {
+  const [, p, pid, a] = (location.hash || '#/').slice(1).split('/');
+  return p === 'p' && pid ? (a === 'a' ? 'animal' : 'project') : 'start';
+}
+
 function setTop({ back, title, actions = [] }) {
   const top = $('#topbar');
+  if (window.Mawg) actions = [{ icon: I.help, label: 'Help', fn: () => window.Mawg.help(currentPage()) }, ...actions];
   top.innerHTML = `
     ${back ? `<a class="tb-btn" href="${back}" aria-label="Back">${I.back}</a>` : `<span class="tb-logo">${I.logo}</span>`}
     <h1>${esc(title)}</h1>
@@ -322,11 +330,11 @@ function renderProjects() {
 
   app().innerHTML = `
     <section class="wrap">
-      ${needBackup ? `<div class="banner"><span>${settings.lastBackup ? `Last backup ${daysSince(settings.lastBackup)} days ago.` : 'No backup yet.'} Your data lives only on this device.</span><button class="btn sm primary" id="bkBtn">Back up</button></div>` : ''}
+      ${needBackup ? `<div class="banner">${window.Mawg ? `<span class="mawg-mini">${window.Mawg.svg(46)}</span>` : ''}<span>${window.Mawg ? 'woof! time for a backup. ' : ''}${settings.lastBackup ? `last backup ${daysSince(settings.lastBackup)} days ago.` : 'no backup yet.'} your data lives only on this device.</span><button class="btn sm primary" id="bkBtn">back up</button></div>` : ''}
       <p class="eyebrow">Experiments</p>
       ${list.length ? `<ul class="cards">${list.map(card).join('')}</ul>`
       : (closed.length ? '<p class="muted">No running projects.</p>'
-        : `<div class="empty"><p><b>No projects yet.</b></p><p class="muted">Create your first experiment to start collecting data.</p></div>`)}
+        : `<div class="empty">${window.Mawg ? `<span class="mawg-empty">${window.Mawg.svg(120)}</span>` : ''}<p><b>no projects yet.</b></p><p class="muted">create your first experiment to start collecting data.</p></div>`)}
       ${closed.length ? `<p class="eyebrow" style="margin-top:28px">Closed</p><ul class="cards">${closed.map(card).join('')}</ul>` : ''}
     </section>
     <button class="fab" id="fab">${I.plus}<span>New project</span></button>`;
@@ -470,7 +478,7 @@ function renderList(pid) {
 
   if (!total) {
     $('#summary').textContent = '';
-    $('#body').innerHTML = `<div class="empty"><p><b>No IDs in this project yet.</b></p><p class="muted">Tap “New ID”.</p></div>`;
+    $('#body').innerHTML = `<div class="empty">${window.Mawg ? `<span class="mawg-empty">${window.Mawg.svg(110)}</span>` : ''}<p><b>no ids in this project yet.</b></p><p class="muted">tap “new id”.</p></div>`;
     document.body.classList.remove('selecting');
     return;
   }
@@ -1146,7 +1154,8 @@ function savedOn(pid, aid, day) {
   if (!evs.length) return '';
   return `<p class="saved-round">✓ ${day === todayStr() ? 'today' : 'on ' + esc(day)}: ${evs.map(e => `<b>${esc(e.feature)}</b>${e.value ? ' <b>' + esc(e.value) + '</b>' : ''}`).join(' · ')}</p>`;
 }
-const idsWithEntriesOn = (pid, ids, day) => new Set(ids.filter(id => entriesOn(pid, id, day).length));
+/** Map id → number of entries on that day (only IDs that have some) */
+const idsWithEntriesOn = (pid, ids, day) => new Map(ids.map(id => [id, entriesOn(pid, id, day).length]).filter(([, n]) => n));
 
 /* ----- Strip of IDs in the edit dialogs -----
    When you add a status or edit the details of ONE ID, a strip at the top shows all IDs
@@ -1166,8 +1175,8 @@ function stripHtml(seq, cur) {
     <button type="button" class="strip-arrow" data-step="-1" aria-label="Previous ID">‹</button>
     <div class="strip-scroll">${seq.map(id => {
       const a = animal(id);
-      const done = seq.done && seq.done.has(id);
-      return a ? `<button type="button" class="strip-id ${id === cur ? 'cur' : ''} ${statusOf(a)} ${done ? 'done' : ''}" data-go="${id}">${esc(a.code)}${done ? '<i class="tick" aria-label="saved">✓</i>' : ''}</button>` : '';
+      const n = seq.done ? seq.done.get(id) : 0;   // number of entries on the chosen day
+      return a ? `<button type="button" class="strip-id ${id === cur ? 'cur' : ''} ${statusOf(a)}" data-go="${id}">${esc(a.code)}${n ? `<i class="tick" aria-label="${n} entries on this day">${n}</i>` : ''}</button>` : '';
     }).join('')}</div>
     <button type="button" class="strip-arrow" data-step="1" aria-label="Next ID">›</button>`;
 }
@@ -1236,7 +1245,7 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
   const single = aids.length === 1;
   if (single && !seq) seq = stripIds(pid, aids[0]);
   const day = carry.date || todayStr();
-  if (single) seq.done = idsWithEntriesOn(pid, seq, day);   // ✓ in the strip
+  if (single) seq.done = idsWithEntriesOn(pid, seq, day);   // number badge in the strip
   const label = single ? codeOf(aids[0]) : `${aids.length} IDs`;
   const read = (fd, f) => {
     const fs = fd.getAll('feature').map(x => x.trim()), vs = fd.getAll('value').map(x => x.trim());
@@ -1607,6 +1616,9 @@ window.addEventListener('hashchange', () => {
   if (afterNav) { const f = afterNav; afterNav = null; f(); }   // next ID from the strip
 });
 render();
+
+// The explaining Mawg lives in his own file. If it is missing, the app works without him.
+(() => { const sc = document.createElement('script'); sc.src = 'mawg.js'; document.head.appendChild(sc); })();
 
 // Ask the browser not to delete our data when space runs low
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();

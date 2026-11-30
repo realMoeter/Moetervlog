@@ -12,6 +12,7 @@ Data is organised as **Projects → IDs → status entries (always with a date)*
 | `index.html` | The empty page skeleton | rarely |
 | `style.css` | Colours, sizes, layout | yes, if you want another look (colours are at the very top) |
 | `app.js` | **All the logic** – screens, saving, CSV export. Commented and split into 6 numbered sections | this is where you improve the app |
+| `mawg.js` | The explaining Mawg: his drawing, the help tours and their texts. Only shows things, never touches your data | to change his texts or tour steps (section 2 in the file) |
 | `sw.js` | Makes the app work offline | only raise the version number after changes (see 5.) |
 | `manifest.json` | Name + icon when installed on the phone | no |
 | `icons/` | App icons | no |
@@ -55,6 +56,8 @@ Done – the app now opens from the home screen, also in the lab without Wi-Fi.
 
 ## 4. How the app works
 
+- **Help – the Mawg**: on the very first start Mawg ("half human, half dog and my own best friend") shows you around.
+  Later, tap **?** in the top bar on any page and he explains that page. *skip* ends a tour any time.
 - **Start screen** = your experiments (projects). ⋮ top right = settings & backup.
   **Hold a project** to open its menu directly.
   Finished projects: project menu ⋮ → **Close project** (with date). They move to *Closed* at the bottom, greyed out.
@@ -123,8 +126,8 @@ The app reminds you when the last backup is 5 days old or more. *Restore from ba
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v18'` in `sw.js` → `v19`,
-   and `const APP_VERSION = 18` at the top of `app.js` → `19`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v20'` in `sw.js` → `v21`,
+   and `const APP_VERSION = 20` at the top of `app.js` → `21`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 
