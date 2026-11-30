@@ -90,8 +90,8 @@ Done – the app now opens from the home screen, also in the lab without Wi-Fi.
   Manage the list of this project: project menu ⋮ → *Properties*, or a new one directly in *Edit details*.
 - **Status types**: project menu ⋮ → *Status types*. They appear as quick buttons. Any new type you type is added automatically.
   Tap a status type there to give it a **data type**: *number* (number keyboard, optional unit and "whole numbers only";
-  a decimal comma like 23,4 is saved as 23.4), *yes / no* (choose instead of typing), *category* (fixed values to pick
-  from – no more typos like "agressive"; "other …" still lets you type a new one) or *text*. *not set* = like before.
+  a decimal comma like 23,4 is saved as 23.4), *yes / no* ("yes" is pre-selected, you only switch to "no"), *category* (fixed values to pick
+  from – no more typos like "agressive"; "other …" still lets you type a new one) *text* or *event* (no value field – only that and when it happened; *death* is an event unless you set it otherwise). *not set* = like before.
   If a value does not fit (e.g. text in a number field) the app warns, but still saves it. Entries you already made
   are not changed.
 
@@ -131,8 +131,8 @@ The app reminds you when the last backup is 5 days old or more. *Restore from ba
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v24'` in `sw.js` → `v25`,
-   and `const APP_VERSION = 24` at the top of `app.js` → `25`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v26'` in `sw.js` → `v27`,
+   and `const APP_VERSION = 26` at the top of `app.js` → `27`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 

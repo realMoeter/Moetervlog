@@ -377,3 +377,5 @@ dialog #toast.show { transform: translateX(-50%) translateY(0); }
 .vcell select { min-height: 44px; }
 .srow { align-items: start; }
 .srow-x { margin-top: 22px; }
+
+.vcell .evcell { display: flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--muted); font-weight: 500; text-transform: none; }

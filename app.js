@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 24;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 26;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -717,6 +717,7 @@ function featureTypeDialog(pid, name) {
       <label data-show="factor">categories (one per line)<textarea name="levels" rows="5" placeholder="aggressive&#10;passive&#10;hiding">${esc((t.levels && t.levels.length ? t.levels : found).join('\n'))}</textarea></label>
       <p class="hint" data-show="factor">${found.length ? 'Pre-filled with the values you already used.' : ''} “other …” in the list lets you type a value that is not listed.</p>
       <p class="hint" data-show="auto">The app guesses from your entries, like before.</p>
+      <p class="hint" data-show="event">No value field – the entry only records that it happened, with its date (like death). Tip: if you check every animal regularly, “yes / no” also records the “no”s – useful for the analysis.</p>
       <p class="hint">Only the input changes – entries you already made stay as they are.</p>`,
     onOpen: f => {
       const sync = () => f.querySelectorAll('[data-show]').forEach(el => { el.hidden = el.dataset.show !== f.type.value; });
@@ -729,7 +730,7 @@ function featureTypeDialog(pid, name) {
       if (type === 'factor') conf.levels = uniq(fd.get('levels').split(/[\n,;]+/));
       p.featureTypes = p.featureTypes || {};
       Object.keys(p.featureTypes).forEach(k => { if (same(k, name)) delete p.featureTypes[k]; });
-      if (type !== 'auto') p.featureTypes[name] = conf;
+      if (type !== 'auto' || isDeathFeature(name)) p.featureTypes[name] = conf;   // death: keep "not set" if chosen explicitly
       touch(pid); save();
       setTimeout(() => featuresDialog(pid));
     },
@@ -1124,12 +1125,14 @@ function wireStatusFields(pid, f) {
                             "molt":   { type: 'yesno' },
                             "behaviour": { type: 'factor', levels: ['aggressive', 'passive'] } }
    type: auto (not set – the app guesses, like before) · number · yesno · factor · text
+         · event (no value – only THAT and WHEN it happened, e.g. death; death is "event" unless set otherwise)
    Only the input changes (number keyboard, yes/no, list); entries are stored as before. */
-const TYPE_LABELS = { auto: 'not set', number: 'number', yesno: 'yes / no', factor: 'category (factor)', text: 'text' };
+const TYPE_LABELS = { auto: 'not set', number: 'number', yesno: 'yes / no', factor: 'category (factor)', text: 'text', event: 'event (no value)' };
 function featureType(pid, feature) {
   const t = (project(pid) || {}).featureTypes || {};
   const k = Object.keys(t).find(x => same(x, feature));
-  return k ? t[k] : { type: 'auto' };
+  if (k) return t[k];
+  return isDeathFeature(feature) ? { type: 'event' } : { type: 'auto' };   // death needs no value
 }
 const isNumber = v => /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(String(v).trim());
 /** "23,4" → "23.4" for number types (decimal comma from German keyboards) */
@@ -1150,13 +1153,18 @@ function valueWarning(pid, feature, value) {
 /** the value field of one status line, depending on the data type of its status */
 function valueCell(pid, feature, value = '', i = 0) {
   const t = featureType(pid, feature), unit = t.unit ? ` (${esc(t.unit)})` : '';
+  if (t.type === 'event') return `<span>value</span><span class="evcell">✓ happened on this date</span><input type="hidden" name="value" value="">`;
   if (t.type === 'number') return `<span>value${unit}</span>
     <input name="value" inputmode="decimal" autocomplete="off" value="${esc(value)}" placeholder="${t.integer ? 'e.g. 3' : 'e.g. 23.4'}"><small class="vwarn"></small>`;
   if (t.type === 'yesno' || (t.type === 'factor' && (t.levels || []).length)) {
     const opts = t.type === 'yesno' ? ['yes', 'no'] : t.levels;
     const known = !value || opts.some(o => same(o, value));
     if (!known) return `<span>value</span><input name="value" autocomplete="off" value="${esc(value)}">`;
-    return `<span>value</span><select name="value"><option value=""></option>${opts.map(o => `<option ${same(o, value) ? 'selected' : ''}>${esc(o)}</option>`).join('')}${t.type === 'factor' ? '<option value="__other">other …</option>' : ''}</select>`;
+    if (t.type === 'yesno') {   // "yes" is pre-selected – you only change it to "no"
+      const v = value || 'yes';
+      return `<span>value</span><select name="value">${opts.map(o => `<option ${same(o, v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    }
+    return `<span>value</span><select name="value"><option value=""></option>${opts.map(o => `<option ${same(o, value) ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="__other">other …</option></select>`;
   }
   return `<span>value</span><input name="value" list="dl-v${i}" autocomplete="off" value="${esc(value)}" placeholder="e.g. 23.4">`;
 }
@@ -1372,9 +1380,9 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
     const fs = fd.getAll('feature').map(x => x.trim()), vs = fd.getAll('value').map(x => x.trim());
     const carried = f ? [...f.querySelectorAll('.srow')].map(r => r.dataset.carried === '1') : [];
     return {
-      // a line taken over from the previous ID only counts if you entered a value for it
-      lines: fs.map((feature, i) => { const value = vs[i] === '__other' ? '' : normalizeValue(pid, feature, vs[i]); return { feature, value, skip: carried[i] && !value }; }),
-      onlyCarried: carried.length > 0 && carried.every((c, i) => c && (!vs[i] || vs[i] === '__other')),
+      // a line taken over from the previous ID only counts once you touch it (type a value, choose, or tap its status)
+      lines: fs.map((feature, i) => { const value = vs[i] === '__other' ? '' : normalizeValue(pid, feature, vs[i]); return { feature, value, skip: !!carried[i] }; }),
+      onlyCarried: carried.length > 0 && carried.every(c => c),
       features: fs.filter(Boolean),
       date: fd.get('date'), time: fd.get('time'), note: fd.get('note').trim(),
     };
@@ -1410,7 +1418,7 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
       if (single && seq.length > 1) wireStrip(f, pid, seq, aids[0],
         () => {
           const d = read(new FormData(f), f);
-          if (dirty && d.lines.some(l => (l.feature && !l.skip) || l.value)) {
+          if (dirty && d.lines.some(l => l.feature && !l.skip)) {
             const err = problem(d);
             if (err) { toast(`${err} – not saved`); return false; }
             saved(store(d));
