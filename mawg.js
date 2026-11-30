@@ -97,7 +97,7 @@
       { target: '#filterBtn', text: 'Filter: tap the values you want. Several in one row = any of them, different rows = all must match.' },
       { target: '#fab', text: 'New ID: you get an automatic 4-character ID – or type your own.' },
       { target: '#topbar [aria-label="Export CSV"]', text: 'Export: two CSV files – one row per ID, and one row per entry (best for R).' },
-      { target: '#topbar [aria-label="Project menu"]', text: 'Project menu: properties, status types, add an existing ID, close the project …' },
+      { target: '#topbar [aria-label="Project menu"]', text: 'Project menu: properties, status types (here you give them a data type – number, yes / no or categories), add an existing ID, close the project …' },
     ],
     animal: [
       { target: '.facts', text: 'The details of this ID. Group and properties belong to this project – origin, collecting date and death are shared by all projects.' },

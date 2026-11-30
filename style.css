@@ -361,3 +361,19 @@ dialog #toast.show { transform: translateX(-50%) translateY(0); }
   background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 4px rgba(0,0,0,.3);
 }
 .saved-round { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); font-size: .9rem; }
+
+/* Mawg in the backup reminder and on empty pages (drawing comes from mawg.js) */
+.banner .mawg-mini { display: inline-flex; flex: none; }
+.empty .mawg-empty { display: flex; justify-content: center; margin-bottom: 8px; }
+/* the remaining explanatory texts are lower case too (bold data inside stays as typed) */
+.muted { text-transform: lowercase; }
+.banner .btn { white-space: nowrap; }
+
+/* ============ Data types of status types ============ */
+.ftype { flex: 1; display: grid; text-align: left; font: inherit; color: var(--ink); background: transparent; border: 0; padding: 4px 0; cursor: pointer; }
+.ftype small { color: var(--muted); font-size: .82rem; }
+.vcell .vwarn { color: var(--dead); font-size: .78rem; font-weight: 500; min-height: 0; }
+.vcell .vwarn:empty { display: none; }
+.vcell select { min-height: 44px; }
+.srow { align-items: start; }
+.srow-x { margin-top: 22px; }

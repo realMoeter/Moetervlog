@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 23;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 24;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -682,16 +682,56 @@ function featuresDialog(pid) {
   const p = project(pid);
   modal({
     title: 'status types', okText: 'Add',
-    body: `<p class="muted" style="margin:0">These appear as quick buttons when you add a status. You can always type a new one there, too. “death” is special: it marks the ID as dead.</p>
-      <div>${p.features.map((f, i) => `<div class="frow"><span>${esc(f)}</span><button type="button" class="btn sm ghost" data-rm="${i}">Remove</button></div>`).join('')}</div>
+    body: `<p class="muted" style="margin:0">These appear as quick buttons when you add a status. Tap one to set its data type: number (number keyboard, decimal comma becomes a point), yes / no, or a category with fixed values. “death” is special: it marks the ID as dead.</p>
+      <div>${p.features.map((f, i) => { const t = featureType(pid, f); return `<div class="frow">
+        <button type="button" class="ftype" data-ed="${i}"><b>${esc(f)}</b><small>${esc(TYPE_LABELS[t.type] || t.type)}${t.unit ? ' · ' + esc(t.unit) : ''}${t.type === 'factor' && (t.levels || []).length ? ' · ' + esc(t.levels.join(', ')) : ''}</small></button>
+        <button type="button" class="btn sm ghost" data-rm="${i}">Remove</button></div>`; }).join('')}</div>
       <label>New status type<input name="f" autocomplete="off" placeholder="e.g. web size"></label>`,
-    onOpen: f => f.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
-      p.features.splice(+b.dataset.rm, 1); save(); featuresDialog(pid);
-    }),
+    onOpen: f => {
+      f.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+        const name = p.features[+b.dataset.rm];
+        p.features.splice(+b.dataset.rm, 1);
+        if (p.featureTypes) Object.keys(p.featureTypes).forEach(k => { if (same(k, name)) delete p.featureTypes[k]; });
+        save(); featuresDialog(pid);
+      });
+      f.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => featureTypeDialog(pid, p.features[+b.dataset.ed]));
+    },
     onOk: fd => {
       const v = fd.get('f').trim();
       if (!v) return true;
-      addFeature(p, v); save(); featuresDialog(pid); return false;
+      addFeature(p, v); save(); featureTypeDialog(pid, v); return false;   // new type: choose its data type right away
+    },
+  });
+}
+
+/** choose the data type of one status type */
+function featureTypeDialog(pid, name) {
+  const p = project(pid), t = featureType(pid, name);
+  const found = valuesFor(pid, name);   // values already used – suggestions for the categories
+  modal({
+    title: `data type · ${name}`, okText: 'Save',
+    body: `
+      <label>data type<select name="type">${Object.entries(TYPE_LABELS).map(([k, l]) => `<option value="${k}" ${k === t.type ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="check-line" data-show="number"><input type="checkbox" name="integer" ${t.integer ? 'checked' : ''}> whole numbers only (integer)</label>
+      <label data-show="number">unit<input name="unit" autocomplete="off" value="${esc(t.unit || '')}" placeholder="e.g. mg, mm"></label>
+      <label data-show="factor">categories (one per line)<textarea name="levels" rows="5" placeholder="aggressive&#10;passive&#10;hiding">${esc((t.levels && t.levels.length ? t.levels : found).join('\n'))}</textarea></label>
+      <p class="hint" data-show="factor">${found.length ? 'Pre-filled with the values you already used.' : ''} “other …” in the list lets you type a value that is not listed.</p>
+      <p class="hint" data-show="auto">The app guesses from your entries, like before.</p>
+      <p class="hint">Only the input changes – entries you already made stay as they are.</p>`,
+    onOpen: f => {
+      const sync = () => f.querySelectorAll('[data-show]').forEach(el => { el.hidden = el.dataset.show !== f.type.value; });
+      f.type.onchange = sync; sync();
+    },
+    onOk: fd => {
+      const type = fd.get('type');
+      const conf = { type };
+      if (type === 'number') { conf.integer = !!fd.get('integer'); conf.unit = fd.get('unit').trim(); }
+      if (type === 'factor') conf.levels = uniq(fd.get('levels').split(/[\n,;]+/));
+      p.featureTypes = p.featureTypes || {};
+      Object.keys(p.featureTypes).forEach(k => { if (same(k, name)) delete p.featureTypes[k]; });
+      if (type !== 'auto') p.featureTypes[name] = conf;
+      touch(pid); save();
+      setTimeout(() => featuresDialog(pid));
     },
   });
 }
@@ -1079,15 +1119,57 @@ function wireStatusFields(pid, f) {
   update();
 }
 
+/* ----- Data types of status types -----
+   project.featureTypes = { "weight": { type: 'number', integer: false, unit: 'mg' },
+                            "molt":   { type: 'yesno' },
+                            "behaviour": { type: 'factor', levels: ['aggressive', 'passive'] } }
+   type: auto (not set – the app guesses, like before) · number · yesno · factor · text
+   Only the input changes (number keyboard, yes/no, list); entries are stored as before. */
+const TYPE_LABELS = { auto: 'not set', number: 'number', yesno: 'yes / no', factor: 'category (factor)', text: 'text' };
+function featureType(pid, feature) {
+  const t = (project(pid) || {}).featureTypes || {};
+  const k = Object.keys(t).find(x => same(x, feature));
+  return k ? t[k] : { type: 'auto' };
+}
+const isNumber = v => /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(String(v).trim());
+/** "23,4" → "23.4" for number types (decimal comma from German keyboards) */
+function normalizeValue(pid, feature, value) {
+  value = String(value || '').trim();
+  if (featureType(pid, feature).type !== 'number') return value;
+  const n = value.replace(/\s+/g, '').replace(',', '.');
+  return isNumber(n) ? n : value;   // text (e.g. "lost leg") stays exactly as typed
+}
+/** a short warning if the value does not fit the type – shown, but saving is still possible */
+function valueWarning(pid, feature, value) {
+  const t = featureType(pid, feature), v = normalizeValue(pid, feature, value);
+  if (!v || t.type !== 'number') return '';
+  if (!isNumber(v)) return 'not a number – it will be saved as text';
+  if (t.integer && !/^[-+]?\d+$/.test(v)) return 'not a whole number';
+  return '';
+}
+/** the value field of one status line, depending on the data type of its status */
+function valueCell(pid, feature, value = '', i = 0) {
+  const t = featureType(pid, feature), unit = t.unit ? ` (${esc(t.unit)})` : '';
+  if (t.type === 'number') return `<span>value${unit}</span>
+    <input name="value" inputmode="decimal" autocomplete="off" value="${esc(value)}" placeholder="${t.integer ? 'e.g. 3' : 'e.g. 23.4'}"><small class="vwarn"></small>`;
+  if (t.type === 'yesno' || (t.type === 'factor' && (t.levels || []).length)) {
+    const opts = t.type === 'yesno' ? ['yes', 'no'] : t.levels;
+    const known = !value || opts.some(o => same(o, value));
+    if (!known) return `<span>value</span><input name="value" autocomplete="off" value="${esc(value)}">`;
+    return `<span>value</span><select name="value"><option value=""></option>${opts.map(o => `<option ${same(o, value) ? 'selected' : ''}>${esc(o)}</option>`).join('')}${t.type === 'factor' ? '<option value="__other">other …</option>' : ''}</select>`;
+  }
+  return `<span>value</span><input name="value" list="dl-v${i}" autocomplete="off" value="${esc(value)}" placeholder="e.g. 23.4">`;
+}
+
 /* ----- Several status lines in "add status" -----
    Each line = status + value. Date, time and note are shared. With the strip, the status
    types of all lines are kept for the next ID (only the values are empty again). */
 let rowSeq = 0;
-function statusRow(feature = '', carried = false) {
+function statusRow(pid, feature = '', carried = false) {
   const i = ++rowSeq;
-  return `<div class="srow"${carried ? ' data-carried="1"' : ''}>
+  return `<div class="srow" data-i="${i}" data-vtype="${featureType(pid, feature).type}"${carried ? ' data-carried="1"' : ''}>
     <label><span>status <span class="req">*</span></span><input name="feature" list="dl-features" autocomplete="off" value="${esc(feature)}" placeholder="e.g. molt"></label>
-    <label>value<input name="value" list="dl-v${i}" autocomplete="off" placeholder="e.g. 23.4"></label>
+    <label class="vcell">${valueCell(pid, feature, '', i)}</label>
     <button type="button" class="srow-x" aria-label="Remove this line">×</button>
     <datalist id="dl-v${i}"></datalist>
   </div>`;
@@ -1097,7 +1179,7 @@ function statusRowsFields(pid, carry) {
   const feats = carry.features && carry.features.length ? carry.features : [''];
   return `
     <div class="chips" id="quick">${p.features.map(f => `<button type="button" class="chip" data-f="${esc(f)}">${esc(f)}</button>`).join('')}</div>
-    <div id="srows">${feats.map(ft => statusRow(ft, !!ft)).join('')}</div>
+    <div id="srows">${feats.map(ft => statusRow(pid, ft, !!ft)).join('')}</div>
     <button type="button" class="btn sm" id="addRow">+ another status</button>
     <div class="row2">
       <label>date<input type="date" name="date" required value="${esc(carry.date || todayStr())}"></label>
@@ -1112,24 +1194,49 @@ function wireStatusRows(pid, f) {
   const update = () => {
     rows().forEach(r => {
       const ft = r.querySelector('[name=feature]').value;
-      r.querySelector('datalist').innerHTML = valuesFor(pid, ft).map(v => `<option value="${esc(v)}">`).join('');
+      const dl = r.querySelector('datalist');
+      if (dl) dl.innerHTML = valuesFor(pid, ft).map(v => `<option value="${esc(v)}">`).join('');
     });
     f.querySelector('#deathHint').textContent = rows().some(r => isDeathFeature(r.querySelector('[name=feature]').value))
       ? '“death” marks the ID as dead on this date (shared by all its projects).' : '';
   };
+  const use = r => { delete r.dataset.carried; };   // a carried line counts once you touch it
+  /** wire the value field (it is rebuilt when the status – and so the data type – changes) */
+  const wireValue = r => {
+    const v = r.querySelector('[name=value]');
+    v.addEventListener('input', () => {
+      use(r);
+      const w = r.querySelector('.vwarn');
+      if (w) w.textContent = valueWarning(pid, r.querySelector('[name=feature]').value, v.value);
+    });
+    if (v.tagName === 'SELECT') v.addEventListener('change', () => {
+      use(r);
+      if (v.value === '__other') {   // category not in the list yet: type it
+        r.querySelector('.vcell').innerHTML = '<span>value</span><input name="value" autocomplete="off" placeholder="new category">';
+        wireValue(r); r.querySelector('[name=value]').focus();
+      }
+    });
+  };
+  const retype = r => {
+    const ft = r.querySelector('[name=feature]').value, type = featureType(pid, ft).type;
+    if (r.dataset.vtype === type) return;
+    const old = r.querySelector('[name=value]').value;
+    r.dataset.vtype = type;
+    r.querySelector('.vcell').innerHTML = valueCell(pid, ft, old === '__other' ? '' : old, r.dataset.i);
+    wireValue(r);
+  };
   const wireRow = r => {
-    const use = () => { delete r.dataset.carried; };   // a carried line counts once you touch it
-    r.querySelector('[name=feature]').addEventListener('input', () => { use(); update(); });
-    r.querySelector('[name=feature]').addEventListener('focus', use);
-    r.querySelector('[name=value]').addEventListener('input', use);
+    r.querySelector('[name=feature]').addEventListener('input', () => { use(r); retype(r); update(); });
+    r.querySelector('[name=feature]').addEventListener('focus', () => use(r));
+    wireValue(r);
     r.querySelector('.srow-x').onclick = () => {
-      if (rows().length > 1) r.remove(); else r.querySelectorAll('input').forEach(i => { i.value = ''; });
+      if (rows().length > 1) r.remove(); else { r.querySelectorAll('input, select').forEach(i => { i.value = ''; }); retype(r); }
       f.oninput && f.oninput({ target: r });
       update();
     };
   };
   const addRow = (feature = '') => {
-    f.querySelector('#srows').insertAdjacentHTML('beforeend', statusRow(feature));
+    f.querySelector('#srows').insertAdjacentHTML('beforeend', statusRow(pid, feature));
     const r = rows().pop(); wireRow(r); update(); return r;
   };
   rows().forEach(wireRow);
@@ -1140,7 +1247,7 @@ function wireStatusRows(pid, f) {
     if (!r) r = addRow();
     r.querySelector('[name=feature]').value = b.dataset.f;
     delete r.dataset.carried;
-    update();
+    retype(r); update();
     r.querySelector('[name=value]').focus();
   });
   update();
@@ -1266,8 +1373,8 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
     const carried = f ? [...f.querySelectorAll('.srow')].map(r => r.dataset.carried === '1') : [];
     return {
       // a line taken over from the previous ID only counts if you entered a value for it
-      lines: fs.map((feature, i) => ({ feature, value: vs[i] || '', skip: carried[i] && !vs[i] })),
-      onlyCarried: carried.length > 0 && carried.every((c, i) => c && !vs[i]),
+      lines: fs.map((feature, i) => { const value = vs[i] === '__other' ? '' : normalizeValue(pid, feature, vs[i]); return { feature, value, skip: carried[i] && !value }; }),
+      onlyCarried: carried.length > 0 && carried.every((c, i) => c && (!vs[i] || vs[i] === '__other')),
       features: fs.filter(Boolean),
       date: fd.get('date'), time: fd.get('time'), note: fd.get('note').trim(),
     };
@@ -1349,6 +1456,7 @@ function editEventDialog(pid, evId) {
     },
     onOk: fd => {
       ['feature', 'value', 'note'].forEach(k => e[k] = fd.get(k).trim());
+      e.value = normalizeValue(pid, e.feature, e.value);
       e.date = fd.get('date'); e.time = fd.get('time');
       if (isDeathFeature(e.feature)) animal(e.animalId).deathOn = e.date;
       if (e.kind !== 'trait') addFeature(project(pid), e.feature);
