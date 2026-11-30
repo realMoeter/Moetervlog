@@ -34,9 +34,12 @@
           <stop offset="0" stop-color="#3f2410"/><stop offset="1" stop-color="#6b4020"/>
         </linearGradient>
       </defs>
-      <!-- left ear -->
+      <!-- left ear (wiggles too) -->
+      <g class="mawg-ear-l">
       <path d="M 352 455 C 300 390 238 280 214 190 C 206 160 198 120 196 88 C 230 112 252 120 268 118 C 380 140 490 196 572 272 Z" fill="url(#${id}Fur)" stroke="#24160c" stroke-width="12" stroke-linejoin="round"/>
       <path d="M 312 196 C 380 210 440 250 470 300 C 430 330 400 350 385 360 C 350 310 322 255 312 196 Z" fill="url(#${id}EarIn)"/>
+      <g fill="none" stroke="#2a190c" stroke-width="7" stroke-linecap="round" opacity=".7"><path d="M 300 212 C 340 252 372 300 386 352"/><path d="M 334 202 C 380 236 420 270 444 312"/></g>
+      </g>
       <!-- right ear (wiggles) -->
       <g class="mawg-ear">
         <path d="M 662 292 C 720 230 790 180 862 152 L 966 214 C 960 300 940 370 912 425 Z" fill="url(#${id}Fur)" stroke="#24160c" stroke-width="12" stroke-linejoin="round"/>
@@ -47,7 +50,7 @@
       </g>
       <!-- hood: the brown cap that sits on top -->
       <path d="M 415 875 C 382 850 352 806 336 758 C 314 782 290 800 258 812 C 296 772 316 732 318 690 C 298 690 276 680 254 664 C 294 640 304 600 304 556 C 304 506 318 462 344 424 C 392 352 452 300 530 270 C 548 236 576 212 612 200 C 600 222 600 240 610 254 C 640 214 690 180 752 170 C 728 196 718 224 722 262 C 778 268 824 300 860 346 C 906 390 946 440 966 498 C 984 528 1000 548 1018 562 C 996 568 982 578 978 594 C 988 644 986 694 974 736 C 990 768 1002 792 1018 810 C 980 806 954 822 938 842 C 942 866 940 888 928 908 C 914 898 902 891 892 885 L 650 900 Z" fill="url(#${id}Fur)" stroke="#24160c" stroke-width="12" stroke-linejoin="round"/>
-      <g fill="none" stroke="#2a190c" stroke-width="7" stroke-linecap="round" opacity=".7"><path d="M 300 212 C 340 252 372 300 386 352"/><path d="M 334 202 C 380 236 420 270 444 312"/></g>
+
       <g fill="none" stroke="#2a190c" stroke-width="8" stroke-linecap="round" opacity=".7"><path d="M 740 180 C 680 206 620 250 580 316"/><path d="M 724 262 C 760 280 790 310 812 350"/><path d="M 606 210 C 570 240 536 276 506 326"/><path d="M 336 758 C 350 720 356 690 352 648"/><path d="M 318 690 C 330 650 334 610 330 572"/><path d="M 978 594 C 962 640 958 690 950 736"/><path d="M 966 498 C 958 530 954 556 956 584"/><path d="M 938 842 C 930 808 930 780 936 752"/></g>
       <g fill="none" stroke="#c9a473" stroke-width="10" stroke-linecap="round" opacity=".55"><path d="M 712 196 C 670 220 636 250 612 286"/><path d="M 742 284 C 770 302 792 326 806 352"/></g>
       <!-- soft shadow where the face sits on the hood -->
@@ -69,38 +72,38 @@
   // -------------------------------------------------------------------
   const TOURS = {
     welcome: [
-      { text: "hey, i'm a mawg – half human, half dog and my own best friend. i'll show you around moetervlog!" },
-      { target: '#fab', text: 'everything starts with a project – one per experiment. tap here to create one.' },
-      { target: '.card', text: 'tap a project to open it. hold it to get its menu: rename, close, export …' },
-      { target: '#topbar [aria-label="Settings & backup"]', text: 'settings and backup live here. your data is stored only on this phone – so back it up! i will remind you every 5 days.' },
-      { target: '#topbar [aria-label="Help"]', text: 'stuck somewhere? tap the ? – i will explain the page you are on.' },
-      { text: 'that\'s it. have fun collecting data – woof!' },
+      { text: "Hey, I'm a Mawg – half human, half dog and my own best friend. I'll show you around Moetervlog!" },
+      { target: '#fab', text: 'Everything starts with a project – one per experiment. Tap here to create one.' },
+      { target: '.card', text: 'Tap a project to open it. Hold it to get its menu: rename, close, export …' },
+      { target: '#topbar [aria-label="Settings & backup"]', text: 'Settings and backup live here. Your data is stored only on this phone – so back it up! I will remind you every 5 days.' },
+      { target: '#topbar [aria-label="Help"]', text: 'Stuck somewhere? Tap the ? – I will explain the page you are on.' },
+      { text: 'That\'s it. Have fun collecting data – woof!' },
     ],
     start: [
-      { text: 'this is your list of experiments.' },
-      { target: '#fab', text: 'new project: one per experiment.' },
-      { target: '.card', text: 'tap to open a project, hold it for its menu (rename, export, close …).' },
-      { target: '.card.closed', text: 'closed projects wait down here. you can still open, edit and export them – or reopen them.' },
-      { target: '.banner', text: 'time for a backup! your data is only on this phone.' },
-      { target: '#topbar [aria-label="Settings & backup"]', text: 'settings: csv separator, backup and restore.' },
+      { text: 'This is your list of experiments.' },
+      { target: '#fab', text: 'New project: one per experiment.' },
+      { target: '.card', text: 'Tap to open a project, hold it for its menu (rename, export, close …).' },
+      { target: '.card.closed', text: 'Closed projects wait down here. You can still open, edit and export them – or reopen them.' },
+      { target: '.banner', text: 'Time for a backup! Your data is only on this phone.' },
+      { target: '#topbar [aria-label="Settings & backup"]', text: 'Settings: CSV separator, backup and restore.' },
     ],
     project: [
-      { target: '.seg', text: 'two views: tiles (like the dishes on your shelf) or a plain list.' },
-      { target: '#groupBy', text: 'choose what the tiles stand for: group, a property like colour mark or sex, origin, or alive / dead.' },
-      { target: '.dish', text: 'each dot is one id – filled = alive, ring = dead. tap a tile to open it. hold it to select all its living ids at once.' },
-      { target: '#dotMode', text: 'switch the dots to the colour marks – handy at the shelf.' },
-      { target: '.idrow', text: 'tap an id to open it. hold one to select several – then add one status to all of them.' },
-      { target: '#search', text: 'search by id or colour mark.' },
-      { target: '#filterBtn', text: 'filter: tap the values you want. several in one row = any of them, different rows = all must match.' },
-      { target: '#fab', text: 'new id: you get an automatic 4-character id – or type your own.' },
-      { target: '#topbar [aria-label="Export CSV"]', text: 'export: two csv files – one row per id, and one row per entry (best for r).' },
-      { target: '#topbar [aria-label="Project menu"]', text: 'project menu: properties, status types, add an existing id, close the project …' },
+      { target: '.seg', text: 'Two views: tiles (like the dishes on your shelf) or a plain list.' },
+      { target: '#groupBy', text: 'Choose what the tiles stand for: group, a property like colour mark or sex, origin, or alive / dead.' },
+      { target: '.dish', text: 'Each dot is one ID – filled = alive, ring = dead. Tap a tile to open it. Hold it to select all its living IDs at once.' },
+      { target: '#dotMode', text: 'Switch the dots to the colour marks – handy at the shelf.' },
+      { target: '.idrow', text: 'Tap an ID to open it. Hold one to select several – then add one status to all of them.' },
+      { target: '#search', text: 'Search by ID or colour mark.' },
+      { target: '#filterBtn', text: 'Filter: tap the values you want. Several in one row = any of them, different rows = all must match.' },
+      { target: '#fab', text: 'New ID: you get an automatic 4-character ID – or type your own.' },
+      { target: '#topbar [aria-label="Export CSV"]', text: 'Export: two CSV files – one row per ID, and one row per entry (best for R).' },
+      { target: '#topbar [aria-label="Project menu"]', text: 'Project menu: properties, status types, add an existing ID, close the project …' },
     ],
     animal: [
-      { target: '.facts', text: 'the details of this id. group and properties belong to this project – origin, collecting date and death are shared by all projects.' },
-      { target: '#editBtn', text: 'change the details here. property changes go into the history with their date.' },
-      { target: '.timeline', text: 'the history in this project. tap an entry to fix or delete it.' },
-      { target: '#fab', text: 'add status: several lines at once. the strip on top takes you from id to id – swipe or use the arrows. what you type is saved when you switch.' },
+      { target: '.facts', text: 'The details of this ID. Group and properties belong to this project – origin, collecting date and death are shared by all projects.' },
+      { target: '#editBtn', text: 'Change the details here. Property changes go into the history with their date.' },
+      { target: '.timeline', text: 'The history in this project. Tap an entry to fix or delete it.' },
+      { target: '#fab', text: 'Add status: several lines at once. The strip on top takes you from ID to ID – swipe or use the arrows. What you type is saved when you switch.' },
     ],
   };
 
@@ -119,7 +122,7 @@
     .mawg-guide .mawg { flex: none; width: 104px; height: 104px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); animation: mawgHop .45s cubic-bezier(.3,1.6,.5,1); }
     .mawg-bubble { position: relative; flex: 1; max-width: 340px; background: var(--card, #fff); color: var(--ink, #111);
       border-radius: 18px; padding: 14px 16px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); margin-bottom: 40px;
-      font-size: .98rem; line-height: 1.4; text-transform: lowercase; }
+      font-size: .98rem; line-height: 1.4; }
     .mawg-guide.top .mawg-bubble { margin: 40px 0 0; }
     .mawg-bubble::before { content: ""; position: absolute; left: -9px; bottom: 26px; border: 10px solid transparent;
       border-right-color: var(--card, #fff); border-left: 0; }
@@ -132,10 +135,14 @@
     .mawg-row button.go { background: var(--accent, #24453a); border-color: var(--accent, #24453a); color: var(--accent-ink, #fff); }
     @keyframes mawgHop { 0% { transform: translateY(60px) scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
     .mawg .mawg-ear { transform-origin: 790px 330px; animation: mawgEar 4.5s ease-in-out infinite; }
+    .mawg .mawg-ear-l { transform-origin: 470px 330px; animation: mawgEarL 4.5s ease-in-out infinite; }
     @keyframes mawgEar { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-9deg); } 94% { transform: rotate(5deg); } }
+    @keyframes mawgEarL { 0%, 70%, 84%, 100% { transform: rotate(0); } 74% { transform: rotate(8deg); } 78% { transform: rotate(-4deg); } }
+    /* on the empty pages he wiggles his ears a little more often */
+    .mawg-empty .mawg .mawg-ear, .mawg-empty .mawg .mawg-ear-l { animation-duration: 2.6s; }
     .mawg-empty { display: block; margin: 0 auto 10px; }
     .mawg-mini { flex: none; margin: -6px 0 -6px -4px; }
-    @media (prefers-reduced-motion: reduce) { .mawg .mawg-ear, .mawg-guide .mawg { animation: none; } .mawg-spot { transition: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .mawg .mawg-ear, .mawg .mawg-ear-l, .mawg-guide .mawg { animation: none; } .mawg-spot { transition: none; } }`;
   const style = document.createElement('style');
   style.textContent = css;
   document.head.appendChild(style);
