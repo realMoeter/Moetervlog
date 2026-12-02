@@ -390,7 +390,11 @@ dialog #toast.show { transform: translateX(-50%) translateY(0); }
 .banner .mawg-says { text-transform: none; }
 
 /* ID page: ‹ ID › in the top bar, with the position underneath */
-.tb-step-wrap { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.tb-step-wrap {   /* exactly in the middle of the screen, whatever is left / right of it */
+  position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 210px);
+  display: flex; align-items: center; justify-content: center; gap: 2px; }
+.tb-step-wrap + .tb-actions { margin-left: auto; }
+.tb-step-mid h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100vw - 300px); }
 .tb-step-mid { display: grid; justify-items: center; line-height: 1.1; min-width: 0; }
 .tb-step-mid h1 { flex: none; margin: 0; }
 .tb-step-mid small { font-size: .72rem; opacity: .75; }

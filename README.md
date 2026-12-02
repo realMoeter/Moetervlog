@@ -133,8 +133,8 @@ The app reminds you when changes are 5 days old and still not in a backup. *Rest
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v29'` in `sw.js` → `v30`,
-   and `const APP_VERSION = 29` at the top of `app.js` → `30`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v30'` in `sw.js` → `v31`,
+   and `const APP_VERSION = 30` at the top of `app.js` → `31`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 
