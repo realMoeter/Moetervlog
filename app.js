@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 28;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 29;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -293,12 +293,20 @@ function currentPage() {
   return p === 'p' && pid ? (a === 'a' ? 'animal' : 'project') : 'start';
 }
 
-function setTop({ back, title, actions = [] }) {
+/** step = { prev, next, pos } on the ID page: ‹ title › with "3 / 4" underneath */
+function setTop({ back, title, actions = [], step = null }) {
   const top = $('#topbar');
   if (window.Mawg) actions = [{ icon: I.help, label: 'Help', fn: () => window.Mawg.help(currentPage()) }, ...actions];
+  const heading = step
+    ? `<div class="tb-title tb-step-wrap">
+        <button type="button" class="tb-step" id="prevId" aria-label="Previous ID" ${step.prev ? '' : 'disabled'}>‹</button>
+        <div class="tb-step-mid"><h1>${esc(title)}</h1><small>${esc(step.pos)}</small></div>
+        <button type="button" class="tb-step" id="nextId" aria-label="Next ID" ${step.next ? '' : 'disabled'}>›</button>
+      </div>`
+    : `<h1>${esc(title)}</h1>`;
   top.innerHTML = `
     ${back ? `<a class="tb-btn" href="${back}" aria-label="Back">${I.back}</a>` : `<span class="tb-logo">${I.logo}</span>`}
-    <h1>${esc(title)}</h1>
+    ${heading}
     <div class="tb-actions">${actions.map((a, i) =>
       `<button class="tb-btn" data-i="${i}" aria-label="${esc(a.label)}" title="${esc(a.label)}">${a.icon}</button>`).join('')}</div>`;
   top.querySelectorAll('[data-i]').forEach(b => b.onclick = () => actions[b.dataset.i].fn());
@@ -614,14 +622,10 @@ function renderAnimal(pid, aid) {
   // 6) the IDs of that view – to go to the previous / next ID right here
   const seq = m ? stripIds(pid, aid) : [aid], pos = seq.indexOf(aid);
   const prev = seq[pos - 1], next = seq[pos + 1];
-  setTop({ back: backTo, title: a.code, actions: [{ icon: I.more, label: 'ID menu', fn: () => animalMenu(pid, aid) }] });
+  setTop({ back: backTo, title: a.code, actions: [{ icon: I.more, label: 'ID menu', fn: () => animalMenu(pid, aid) }],
+    step: seq.length > 1 ? { prev, next, pos: `${pos + 1} / ${seq.length}` } : null });
   app().innerHTML = `
     <section class="wrap ${pageSlide ? 'page-' + pageSlide : ''}">
-      ${seq.length > 1 ? `<div class="idnav">
-        <button type="button" class="btn sm" id="prevId" ${prev ? '' : 'disabled'}>‹ ${prev ? esc(codeOf(prev)) : ''}</button>
-        <span class="muted">${pos + 1} / ${seq.length}</span>
-        <button type="button" class="btn sm" id="nextId" ${next ? '' : 'disabled'}>${next ? esc(codeOf(next)) : ''} ›</button>
-      </div>` : ''}
       ${!m ? `<div class="notice"><span>This ID is not part of <b>${esc(p.name)}</b>.</span><button class="btn sm primary" id="joinBtn">Add to project</button></div>` : ''}
       <div class="hero"><span class="pill ${st}">${st}${a.deathOn ? ' since ' + esc(a.deathOn) : ''}</span>${m && m.group ? `<span class="tag">group ${esc(m.group)}</span>` : ''}</div>
       <dl class="facts">

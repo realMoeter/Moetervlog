@@ -380,11 +380,7 @@ dialog #toast.show { transform: translateX(-50%) translateY(0); }
 
 .vcell .evcell { display: flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--muted); font-weight: 500; text-transform: none; }
 
-/* ============ ID page: previous / next ID ============ */
-.idnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 12px; }
-.idnav .btn { font-family: ui-monospace, monospace; min-width: 92px; text-transform: none; }   /* IDs keep their spelling */
-.idnav .btn:disabled { opacity: .35; }
-.idnav .muted { font-size: .85rem; }
+/* ============ ID page: slide in when going to the previous / next ID ============ */
 @keyframes pageFromRight { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
 @keyframes pageFromLeft { from { transform: translateX(-40px); opacity: .3; } to { transform: none; opacity: 1; } }
 .wrap.page-next { animation: pageFromRight .22s ease-out; }
@@ -392,3 +388,13 @@ dialog #toast.show { transform: translateX(-50%) translateY(0); }
 
 /* Mawg's backup call keeps normal English spelling */
 .banner .mawg-says { text-transform: none; }
+
+/* ID page: ‹ ID › in the top bar, with the position underneath */
+.tb-step-wrap { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.tb-step-mid { display: grid; justify-items: center; line-height: 1.1; min-width: 0; }
+.tb-step-mid h1 { flex: none; margin: 0; }
+.tb-step-mid small { font-size: .72rem; opacity: .75; }
+.tb-step { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: inherit;
+  font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.tb-step:active { background: rgba(255,255,255,.15); }
+.tb-step:disabled { opacity: .3; cursor: default; }

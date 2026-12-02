@@ -76,7 +76,7 @@ Done – the app now opens from the home screen, also in the lab without Wi-Fi.
 - **Hold an ID** (~half a second) → selection mode. Tap more IDs, or **All** (= all currently filtered IDs).
   Then **+ Status** adds the same status to all of them, **Set…** sets their group or a property.
 - **ID page**: all details, other projects of this ID, and the full status history.
-  ‹ › at the top (or swiping left / right, arrow keys on a computer) goes to the previous / next ID of the list you came from;
+  ‹ › next to the ID in the top bar (or swiping left / right, arrow keys on a computer) goes to the previous / next ID of the list you came from;
   the back arrow returns to that list.
   Tap an entry to edit or delete it.
 - **Going through many IDs** (e.g. weighing a whole dish): in *Add status* and *Edit details* a strip at the top shows
@@ -133,8 +133,8 @@ The app reminds you when changes are 5 days old and still not in a backup. *Rest
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v28'` in `sw.js` → `v29`,
-   and `const APP_VERSION = 28` at the top of `app.js` → `29`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v29'` in `sw.js` → `v30`,
+   and `const APP_VERSION = 29` at the top of `app.js` → `30`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 
