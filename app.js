@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 26;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 27;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -717,7 +717,8 @@ function featureTypeDialog(pid, name) {
       <label data-show="factor">categories (one per line)<textarea name="levels" rows="5" placeholder="aggressive&#10;passive&#10;hiding">${esc((t.levels && t.levels.length ? t.levels : found).join('\n'))}</textarea></label>
       <p class="hint" data-show="factor">${found.length ? 'Pre-filled with the values you already used.' : ''} “other …” in the list lets you type a value that is not listed.</p>
       <p class="hint" data-show="auto">The app guesses from your entries, like before.</p>
-      <p class="hint" data-show="event">No value field – the entry only records that it happened, with its date (like death). Tip: if you check every animal regularly, “yes / no” also records the “no”s – useful for the analysis.</p>
+      <p class="hint" data-show="event">No value field – the entry only records that it happened, with its date (like death). Tip: if you check every animal regularly, use “yes / no” – then the “no”s are recorded too, which matters for the analysis.</p>
+      <p class="hint" data-show="yesno">For checks, e.g. molt: enter only the animals where it happened (“yes” is pre-selected) – at the end, “finish check” sets all others in the view to “no”.</p>
       <p class="hint">Only the input changes – entries you already made stay as they are.</p>`,
     onOpen: f => {
       const sync = () => f.querySelectorAll('[data-show]').forEach(el => { el.hidden = el.dataset.show !== f.type.value; });
@@ -1127,7 +1128,7 @@ function wireStatusFields(pid, f) {
    type: auto (not set – the app guesses, like before) · number · yesno · factor · text
          · event (no value – only THAT and WHEN it happened, e.g. death; death is "event" unless set otherwise)
    Only the input changes (number keyboard, yes/no, list); entries are stored as before. */
-const TYPE_LABELS = { auto: 'not set', number: 'number', yesno: 'yes / no', factor: 'category (factor)', text: 'text', event: 'event (no value)' };
+const TYPE_LABELS = { auto: 'not set', number: 'number', yesno: 'yes / no – for checks', factor: 'category (factor)', text: 'text', event: 'event – only when it happens' };
 function featureType(pid, feature) {
   const t = (project(pid) || {}).featureTypes || {};
   const k = Object.keys(t).find(x => same(x, feature));
@@ -1189,6 +1190,7 @@ function statusRowsFields(pid, carry) {
     <div class="chips" id="quick">${p.features.map(f => `<button type="button" class="chip" data-f="${esc(f)}">${esc(f)}</button>`).join('')}</div>
     <div id="srows">${feats.map(ft => statusRow(pid, ft, !!ft)).join('')}</div>
     <button type="button" class="btn sm" id="addRow">+ another status</button>
+    <button type="button" class="btn sm" id="finishCheck" hidden>✓ finish check: all others = no</button>
     <div class="row2">
       <label>date<input type="date" name="date" required value="${esc(carry.date || todayStr())}"></label>
       <label>time<input type="time" name="time" value="${esc(carry.time == null ? nowTime() : carry.time)}"></label>
@@ -1208,7 +1210,11 @@ function wireStatusRows(pid, f) {
     f.querySelector('#deathHint').textContent = rows().some(r => isDeathFeature(r.querySelector('[name=feature]').value))
       ? '“death” marks the ID as dead on this date (shared by all its projects).' : '';
   };
-  const use = r => { delete r.dataset.carried; };   // a carried line counts once you touch it
+  const use = r => {   // a carried line counts once you touch it – touching it is an input, too
+    if (r.dataset.carried !== '1') return;
+    delete r.dataset.carried;
+    if (f.oninput) f.oninput({ target: r });
+  };
   /** wire the value field (it is rebuilt when the status – and so the data type – changes) */
   const wireValue = r => {
     const v = r.querySelector('[name=value]');
@@ -1407,6 +1413,45 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
     return lines.length;
   };
   const saved = n => toast(n > 1 ? `${n} entries saved for ${label}` : `Saved for ${label}`);
+
+  /* "finish check": you entered only the animals where something happened (e.g. molt: yes) –
+     this sets all other living IDs of the view to "no" for the same day, so the data shows
+     "checked, nothing happened" instead of a gap. Only for yes / no status types. */
+  const wireFinishCheck = f => {
+    const btn = f.querySelector('#finishCheck');
+    const hasYesNo = project(pid).features.some(ft => featureType(pid, ft).type === 'yesno');
+    if (!hasYesNo) return;
+    btn.hidden = false;
+    btn.onclick = () => {
+      const d = read(new FormData(f), f);
+      const feats = uniq(d.features.filter(ft => featureType(pid, ft).type === 'yesno'));
+      if (!feats.length) return toast('Add a yes / no status (e.g. molt) first – then finish the check');
+      if (dirty && d.lines.some(l => l.feature && !l.skip)) {   // save this ID first
+        const err = problem(d);
+        if (err) return toast(err);
+        saved(store(d)); dirty = false;
+      }
+      const day = d.date;
+      const alive = id => { const a = animal(id); return a && !(a.deathOn && a.deathOn <= day); };
+      const plan = feats.map(ft => ({ ft, ids: seq.filter(id => alive(id) &&
+        !db.events.some(e => e.projectId === pid && e.animalId === id && e.kind !== 'trait' && same(e.feature, ft) && e.date === day)) }));
+      const total = plan.reduce((n, x) => n + x.ids.length, 0);
+      if (!total) { closeModal(); render(); return toast('Check complete – every living ID already has an entry'); }
+      modal({
+        title: 'finish check?', okText: 'Mark as no',
+        body: `<p style="margin:0">All other living IDs of this view get “no” on <b>${esc(day)}</b>:</p>
+          <dl class="facts">${plan.map(x => `<dt>${esc(x.ft)}</dt><dd>${x.ids.length} IDs → no</dd>`).join('')}</dl>
+          <p class="hint">IDs that already have an entry for this day are left as they are. Dead IDs are skipped.</p>`,
+        onOk: () => {
+          const now = new Date().toISOString();
+          plan.forEach(x => x.ids.forEach(id => db.events.push({ id: uid(), projectId: pid, animalId: id, createdAt: now,
+            feature: x.ft, value: 'no', date: day, time: d.time, note: 'finish check' })));
+          touch(pid); save(); render();
+          toast(`Check finished – ${total} × no`);
+        },
+      });
+    };
+  };
   let dirty = false;   // did you type / choose something for THIS ID?
   modal({
     title: `add status · ${label}`, okText: 'Save',
@@ -1415,6 +1460,7 @@ function addStatusDialog(pid, aids, carry = {}, seq = null) {
       wireStatusRows(pid, f);
       f.oninput = () => { dirty = true; };
       f.querySelectorAll('#quick [data-f]').forEach(b => b.addEventListener('click', () => { dirty = true; }));
+      if (single && seq.length > 1) wireFinishCheck(f);
       if (single && seq.length > 1) wireStrip(f, pid, seq, aids[0],
         () => {
           const d = read(new FormData(f), f);
