@@ -379,3 +379,16 @@ dialog #toast.show { transform: translateX(-50%) translateY(0); }
 .srow-x { margin-top: 22px; }
 
 .vcell .evcell { display: flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--muted); font-weight: 500; text-transform: none; }
+
+/* ============ ID page: previous / next ID ============ */
+.idnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 12px; }
+.idnav .btn { font-family: ui-monospace, monospace; min-width: 92px; text-transform: none; }   /* IDs keep their spelling */
+.idnav .btn:disabled { opacity: .35; }
+.idnav .muted { font-size: .85rem; }
+@keyframes pageFromRight { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes pageFromLeft { from { transform: translateX(-40px); opacity: .3; } to { transform: none; opacity: 1; } }
+.wrap.page-next { animation: pageFromRight .22s ease-out; }
+.wrap.page-prev { animation: pageFromLeft .22s ease-out; }
+
+/* Mawg's backup call keeps normal English spelling */
+.banner .mawg-says { text-transform: none; }

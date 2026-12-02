@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 27;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 28;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -52,6 +52,10 @@ function loadSettings() {
   catch (e) { return { sep: ',', lastBackup: null }; }
 }
 function save() {
+  // remember since when there are changes that are not in a backup (for the reminder)
+  const hasData = db.projects.length + db.animals.length + db.events.length > 0;
+  const since = hasData ? (settings.dirtySince || new Date().toISOString()) : null;
+  if (since !== settings.dirtySince) { settings.dirtySince = since; saveSettings(); }
   try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
   catch (e) { alert('Could not save! Storage may be full. Please make a backup.\n\n' + e.message); }
 }
@@ -326,11 +330,15 @@ function renderProjects() {
       <span class="card-title">${esc(p.name)}</span>
       <span class="card-meta">${ms.length} IDs · ${alive} alive${p.closedAt ? ` · closed ${esc(p.closedAt)}` : ''}</span></a></li>`;
   };
-  const needBackup = db.events.length + db.animals.length > 0 && daysSince(settings.lastBackup) >= 5;   // reminder every 5 days
+  // reminder: when changes are 5 days old and still not in a backup (a fresh start does not trigger it)
+  if (!('dirtySince' in settings)) { settings.dirtySince = db.animals.length + db.events.length ? (settings.lastBackup || new Date().toISOString()) : null; saveSettings(); }
+  const needBackup = !!settings.dirtySince && daysSince(settings.dirtySince) >= 5;
 
   app().innerHTML = `
     <section class="wrap">
-      ${needBackup ? `<div class="banner">${window.Mawg ? `<span class="mawg-mini">${window.Mawg.svg(46)}</span>` : ''}<span>${window.Mawg ? 'woof! time for a backup. ' : ''}${settings.lastBackup ? `last backup ${daysSince(settings.lastBackup)} days ago.` : 'no backup yet.'} your data lives only on this device.</span><button class="btn sm primary" id="bkBtn">back up</button></div>` : ''}
+      ${needBackup ? `<div class="banner">${window.Mawg ? `<span class="mawg-mini">${window.Mawg.svg(46)}</span>` : ''}${window.Mawg
+        ? `<span class="mawg-says">Woof! Time for a backup – ${settings.lastBackup ? `your last one was ${daysSince(settings.lastBackup)} days ago` : 'you have not made one yet'}. Your data lives only on this phone.</span>`
+        : `<span>${settings.lastBackup ? `last backup ${daysSince(settings.lastBackup)} days ago.` : 'no backup yet.'} your data lives only on this device.</span>`}<button class="btn sm primary" id="bkBtn">back up</button></div>` : ''}
       <p class="eyebrow">Experiments</p>
       ${list.length ? `<ul class="cards">${list.map(card).join('')}</ul>`
       : (closed.length ? '<p class="muted">No running projects.</p>'
@@ -601,9 +609,19 @@ function renderAnimal(pid, aid) {
   const link = id => id ? `<a href="#/p/${pid}/a/${id}">${esc(codeOf(id))}</a>` : '–';
   const st = statusOf(a);
 
-  setTop({ back: `#/p/${pid}`, title: a.code, actions: [{ icon: I.more, label: 'ID menu', fn: () => animalMenu(pid, aid) }] });
+  // back: to the list you came from (e.g. the opened group), not to the tiles
+  const backTo = ui.pid === pid && ui.openGroup !== null ? `#/p/${pid}/g/${keyToUrl(ui.openGroup)}` : `#/p/${pid}`;
+  // 6) the IDs of that view – to go to the previous / next ID right here
+  const seq = m ? stripIds(pid, aid) : [aid], pos = seq.indexOf(aid);
+  const prev = seq[pos - 1], next = seq[pos + 1];
+  setTop({ back: backTo, title: a.code, actions: [{ icon: I.more, label: 'ID menu', fn: () => animalMenu(pid, aid) }] });
   app().innerHTML = `
-    <section class="wrap">
+    <section class="wrap ${pageSlide ? 'page-' + pageSlide : ''}">
+      ${seq.length > 1 ? `<div class="idnav">
+        <button type="button" class="btn sm" id="prevId" ${prev ? '' : 'disabled'}>‹ ${prev ? esc(codeOf(prev)) : ''}</button>
+        <span class="muted">${pos + 1} / ${seq.length}</span>
+        <button type="button" class="btn sm" id="nextId" ${next ? '' : 'disabled'}>${next ? esc(codeOf(next)) : ''} ›</button>
+      </div>` : ''}
       ${!m ? `<div class="notice"><span>This ID is not part of <b>${esc(p.name)}</b>.</span><button class="btn sm primary" id="joinBtn">Add to project</button></div>` : ''}
       <div class="hero"><span class="pill ${st}">${st}${a.deathOn ? ' since ' + esc(a.deathOn) : ''}</span>${m && m.group ? `<span class="tag">group ${esc(m.group)}</span>` : ''}</div>
       <dl class="facts">
@@ -629,6 +647,21 @@ function renderAnimal(pid, aid) {
     </section>
     ${m ? `<button class="fab" id="fab">${I.plus}<span>Add status</span></button>` : ''}`;
 
+  pageSlide = null;
+  const goId = (id, dir) => { if (!id) return; pageSlide = dir > 0 ? 'next' : 'prev'; location.replace(`#/p/${pid}/a/${id}`); };
+  if ($('#prevId')) { $('#prevId').onclick = () => goId(prev, -1); $('#nextId').onclick = () => goId(next, 1); }
+  // swipe left / right on the page, arrow keys on a computer
+  let x0 = null, y0 = 0;
+  app().ontouchstart = e => { x0 = e.target.closest('input, textarea, select, .chips') ? null : e.touches[0].clientX; y0 = e.touches[0].clientY; };
+  app().ontouchend = e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) goId(dx < 0 ? next : prev, dx < 0 ? 1 : -1);
+  };
+  idPageKeys = e => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || $('#dlg').open || (e.target.closest && e.target.closest('input, textarea, select'))) return;
+    e.preventDefault(); goId(e.key === 'ArrowRight' ? next : prev, e.key === 'ArrowRight' ? 1 : -1);
+  };
   $('#editBtn').onclick = () => editAnimalDialog(pid, aid);
   if ($('#fab')) $('#fab').onclick = () => addStatusDialog(pid, [aid]);
   if ($('#joinBtn')) $('#joinBtn').onclick = () => joinWithPreview(pid, aid);
@@ -682,9 +715,10 @@ function featuresDialog(pid) {
   const p = project(pid);
   modal({
     title: 'status types', okText: 'Add',
-    body: `<p class="muted" style="margin:0">These appear as quick buttons when you add a status. Tap one to set its data type: number (number keyboard, decimal comma becomes a point), yes / no, or a category with fixed values. “death” is special: it marks the ID as dead.</p>
+    body: `<p class="muted" style="margin:0">These appear as quick buttons when you add a status. “data type” sets what kind of value it has: number (number keyboard, decimal comma becomes a point), yes / no, or a category with fixed values. “death” is special: it marks the ID as dead.</p>
       <div>${p.features.map((f, i) => { const t = featureType(pid, f); return `<div class="frow">
         <button type="button" class="ftype" data-ed="${i}"><b>${esc(f)}</b><small>${esc(TYPE_LABELS[t.type] || t.type)}${t.unit ? ' · ' + esc(t.unit) : ''}${t.type === 'factor' && (t.levels || []).length ? ' · ' + esc(t.levels.join(', ')) : ''}</small></button>
+        <button type="button" class="btn sm" data-ed="${i}">Data type</button>
         <button type="button" class="btn sm ghost" data-rm="${i}">Remove</button></div>`; }).join('')}</div>
       <label>New status type<input name="f" autocomplete="off" placeholder="e.g. web size"></label>`,
     onOpen: f => {
@@ -1128,7 +1162,7 @@ function wireStatusFields(pid, f) {
    type: auto (not set – the app guesses, like before) · number · yesno · factor · text
          · event (no value – only THAT and WHEN it happened, e.g. death; death is "event" unless set otherwise)
    Only the input changes (number keyboard, yes/no, list); entries are stored as before. */
-const TYPE_LABELS = { auto: 'not set', number: 'number', yesno: 'yes / no – for checks', factor: 'category (factor)', text: 'text', event: 'event – only when it happens' };
+const TYPE_LABELS = { auto: 'not set (auto)', number: 'number (numeric)', yesno: 'yes / no – for checks (logical)', factor: 'category (factor)', text: 'text (character)', event: 'happened – no value (event)' };
 function featureType(pid, feature) {
   const t = (project(pid) || {}).featureTypes || {};
   const k = Object.keys(t).find(x => same(x, feature));
@@ -1284,6 +1318,9 @@ const idsWithEntriesOn = (pid, ids, day) => new Map(ids.map(id => [id, entriesOn
    Tap an ID, use ‹ ›, or swipe left/right outside the input fields to go to the next ID.
    Whatever you typed is saved automatically before switching. */
 let afterNav = null;     // dialog to open again once the next ID's page is shown
+let pageSlide = null;    // 'next' | 'prev' – the ID page slides in from that side
+let idPageKeys = null;   // arrow keys on the ID page (computer)
+document.addEventListener('keydown', e => { if (idPageKeys && currentPage() === 'animal') idPageKeys(e); });
 let stripNav = null;     // { dir: 1 | -1, scroll } while switching – for the animation and to keep the strip's position
 
 /** The IDs of the current view, as a fixed list for one round of editing. */
@@ -1749,7 +1786,7 @@ async function backupNow() {
   const json = new File([data], `${name}.json`, { type: 'application/json' });
   const file = (navigator.canShare && navigator.canShare({ files: [txt] })) ? txt : json;
   if (await shareFiles([file], 'Moetervlog backup')) {
-    settings.lastBackup = new Date().toISOString(); saveSettings();
+    settings.lastBackup = new Date().toISOString(); settings.dirtySince = null; saveSettings();
     closeModal(); render();
   }
 }
@@ -1762,7 +1799,7 @@ function restoreFrom(file) {
     if (!d || !Array.isArray(d.projects) || !Array.isArray(d.animals)) return toast('This is not a Moetervlog backup');
     confirmBox('restore backup?',
       `This REPLACES everything on this device with the backup (${d.projects.length} projects, ${d.animals.length} IDs, ${(d.events || []).length} entries).`,
-      'Replace', () => { db = Object.assign(emptyDb(), d); migrateData(); save(); go('#/'); render(); toast('Backup restored'); });
+      'Replace', () => { db = Object.assign(emptyDb(), d); migrateData(); save(); settings.dirtySince = null; saveSettings(); go('#/'); render(); toast('Backup restored'); });
   });
 }
 
@@ -1773,6 +1810,7 @@ function go(hash) { if (location.hash !== hash) location.hash = hash; else rende
 
 let lastHash = null;
 function render() {
+  app().ontouchstart = null; app().ontouchend = null; idPageKeys = null;
   const h = location.hash || '#/';
   if (h !== lastHash) { window.scrollTo(0, 0); lastHash = h; }
   const [, p, pid, a, aid] = h.slice(1).split('/');   // "#/p/<pid>/a/<aid>"

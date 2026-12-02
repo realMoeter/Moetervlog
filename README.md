@@ -76,6 +76,8 @@ Done – the app now opens from the home screen, also in the lab without Wi-Fi.
 - **Hold an ID** (~half a second) → selection mode. Tap more IDs, or **All** (= all currently filtered IDs).
   Then **+ Status** adds the same status to all of them, **Set…** sets their group or a property.
 - **ID page**: all details, other projects of this ID, and the full status history.
+  ‹ › at the top (or swiping left / right, arrow keys on a computer) goes to the previous / next ID of the list you came from;
+  the back arrow returns to that list.
   Tap an entry to edit or delete it.
 - **Going through many IDs** (e.g. weighing a whole dish): in *Add status* and *Edit details* a strip at the top shows
   all IDs of the view you came from (opened group, filters, search). Tap an ID, use ‹ ›, or swipe left/right
@@ -124,15 +126,15 @@ It survives closing the app and restarting the phone, but it is gone if you *cle
 
 → **Back up regularly**: Start screen ⋮ → *Back up everything* → choose Gmail or Google Drive in the share menu.
 On Chrome the backup is shared as `.txt` (Chrome does not share `.json` files) – the content is the same, *Restore* accepts both.
-The app reminds you when the last backup is 5 days old or more. *Restore from backup* loads it again (also on a new phone).
+The app reminds you when changes are 5 days old and still not in a backup. *Restore from backup* loads it again (also on a new phone).
 
 ---
 
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v27'` in `sw.js` → `v28`,
-   and `const APP_VERSION = 27` at the top of `app.js` → `28`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v28'` in `sw.js` → `v29`,
+   and `const APP_VERSION = 28` at the top of `app.js` → `29`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 
