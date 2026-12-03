@@ -13,6 +13,7 @@ Data is organised as **Projects → IDs → status entries (always with a date)*
 | `style.css` | Colours, sizes, layout | yes, if you want another look (colours are at the very top) |
 | `app.js` | **All the logic** – screens, saving, CSV export. Commented and split into 6 numbered sections | this is where you improve the app |
 | `mawg.js` | The explaining Mawg: his drawing, the help tours and their texts. Only shows things, never touches your data | to change his texts or tour steps (section 2 in the file) |
+| `stats.js` | The statistics page (charts). Only shows things, never touches your data | to change the charts |
 | `sw.js` | Makes the app work offline | only raise the version number after changes (see 5.) |
 | `manifest.json` | Name + icon when installed on the phone | no |
 | `icons/` | App icons | no |
@@ -110,6 +111,21 @@ The status history stays in the old project (link "Also in" on the ID page).
 
 The CSV export of a project contains only that project's data.
 
+### Statistics (per project)
+The chart button in the project's top bar opens quick charts – to see what is going on while the experiment runs (the real analysis stays in R).
+Choose **show** (a status, a property or alive / dead) and **by** (group, property, origin …). The chart is picked like in a stats course:
+
+| your variable | chart |
+|---|---|
+| category, yes / no, text, property, alive / dead | stacked bars (counts or %) |
+| number, whole numbers, on its own | bars per value |
+| number, on its own | histogram (latest value of each ID) |
+| number + time | line: mean per group and day, thin lines = single IDs |
+| event (no value) | how many IDs of each group had it |
+
+The line above the chart says which way was taken. Tap a bar / point for its numbers; **table** shows them as a table. Filters of the project count here too.
+If a status has no data type yet, the type is guessed – set it under ⋮ → status types.
+
 ### CSV export (per project)
 - `…_ids.csv` – one row per ID: base data plus, for every status type, the latest value, its date, and how often it was recorded (`molt_last_value`, `molt_last_date`, `molt_n`, …).
 - `…_entries.csv` – one row per status entry (id, group, date, time, status, value, note). This "long" format is what R (`read.csv`, `tidyverse`) and Python (`pandas`) like best.
@@ -133,8 +149,8 @@ The app reminds you when changes are 5 days old and still not in a backup. *Rest
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v30'` in `sw.js` → `v31`,
-   and `const APP_VERSION = 30` at the top of `app.js` → `31`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v31'` in `sw.js` → `v32`,
+   and `const APP_VERSION = 31` at the top of `app.js` → `32`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 

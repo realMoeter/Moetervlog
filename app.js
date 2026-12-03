@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 30;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 31;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -200,6 +200,7 @@ const I = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   check: svg('<path d="M5 12l5 5L20 7"/>'),
   help: svg('<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/>'),
+  chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),
   logo: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>'),
 };
 
@@ -290,7 +291,7 @@ function onPress(el, onTap, onLong) {
 /** which page is shown – Mawg explains this page when you tap "?" */
 function currentPage() {
   const [, p, pid, a] = (location.hash || '#/').slice(1).split('/');
-  return p === 'p' && pid ? (a === 'a' ? 'animal' : 'project') : 'start';
+  return p === 'p' && pid ? (a === 'a' ? 'animal' : a === 'stats' ? 'stats' : 'project') : 'start';
 }
 
 /** step = { prev, next, pos } on the ID page: ‹ title › with "3 / 4" underneath */
@@ -421,6 +422,7 @@ function renderProject(pid, group = null) {
     back: inGroup ? `#/p/${pid}` : '#/',
     title: inGroup ? `${groupTitle(p.groupBy, group)} · ${p.name}` : p.name,
     actions: [
+      ...(window.Stats ? [{ icon: I.chart, label: 'Statistics', fn: () => go(`#/p/${pid}/stats`) }] : []),
       { icon: I.share, label: 'Export CSV', fn: () => exportDialog(pid) },
       { icon: I.more, label: 'Project menu', fn: () => projectMenu(pid) },
     ],
@@ -1807,6 +1809,16 @@ function restoreFrom(file) {
   });
 }
 
+/** statistics page – the charts themselves live in stats.js (only shows data, never changes it) */
+function renderStatsPage(pid) {
+  const p = project(pid);
+  if (!p) return go('#/');
+  setTop({ back: `#/p/${pid}`, title: `statistics · ${p.name}` });
+  app().innerHTML = `<section class="wrap"><div id="statsRoot"></div></section>`;
+  if (window.Stats) window.Stats.render(pid, $('#statsRoot'));
+  else $('#statsRoot').innerHTML = '<p class="muted">Loading statistics…</p>';
+}
+
 // ---------------------------------------------------------------------
 // 6. START
 // ---------------------------------------------------------------------
@@ -1819,6 +1831,7 @@ function render() {
   if (h !== lastHash) { window.scrollTo(0, 0); lastHash = h; }
   const [, p, pid, a, aid] = h.slice(1).split('/');   // "#/p/<pid>/a/<aid>"
   if (p === 'p' && pid && a === 'a' && aid) renderAnimal(pid, aid);
+  else if (p === 'p' && pid && a === 'stats') renderStatsPage(pid);
   else if (p === 'p' && pid && a === 'g' && aid !== undefined) renderProject(pid, urlToKey(aid));
   else if (p === 'p' && pid) renderProject(pid);
   else renderProjects();
@@ -1837,6 +1850,8 @@ render();
 
 // The explaining Mawg lives in his own file. If it is missing, the app works without him.
 (() => { const sc = document.createElement('script'); sc.src = 'mawg.js'; document.head.appendChild(sc); })();
+// The statistics live in their own file too (stats.js). When it has loaded, it redraws the page once.
+(() => { const sc = document.createElement('script'); sc.src = 'stats.js'; document.head.appendChild(sc); })();
 
 // Ask the browser not to delete our data when space runs low
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
