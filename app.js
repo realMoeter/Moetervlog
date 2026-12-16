@@ -13,7 +13,8 @@
    Data model (all saved as one JSON object in the browser's storage):
      projects : { id, name, features:[…], traits:[…], filter:{…}, closedAt, closeLog:[…], createdAt, updatedAt }
                 traits = this project's list of properties (colour mark, sex …)
-     animals  : { id, code, origin, motherId, fatherId, collectedOn, deathOn, dates:{name:date} }
+     animals  : { id, code, kind?, fromUnit?, origin, motherId, fatherId, collectedOn, deathOn, dates:{name:date} }
+                kind:'unit' = a cocoon, nest, brood … (a group you can't tell apart); fromUnit = the unit an ID hatched from
                 → one entry per real individual, SHARED by all projects (origin, collecting date, death,
                   and your own date fields like "hatching date" – their names are in db.dateFields)
      members  : { projectId, animalId, group, assembledOn, traits:{name:value}, joinedAt }
@@ -29,7 +30,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 33;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 34;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -144,6 +145,15 @@ function setDateVal(a, m, k, v) {
   else if (k === 'assembledOn') { if (m) m.assembledOn = v; }
   else setDate(a, k.slice(2), v);
 }
+/* ----- Units (cocoon, nest, brood …) -----
+   A unit is an ID like any other (statuses, group, properties), but stands for several animals.
+   "Hatch" creates new IDs from it: they get fromUnit = the unit, and a status "hatched" is added to the unit. */
+const isUnit = a => !!(a && a.kind === 'unit');
+const HATCH_FEATURE = 'hatched';
+const unitKids = id => db.animals.filter(x => x.fromUnit === id).sort((x, y) => x.code.localeCompare(y.code, undefined, { numeric: true }));
+/** first hatching of a unit (any project) → date, or '' */
+const hatchedOn = id => db.events.filter(e => e.animalId === id && e.kind !== 'trait' && same(e.feature, HATCH_FEATURE)).map(e => e.date).sort()[0] || '';
+const kindOf = a => isUnit(a) ? 'unit' : 'individual';
 const isDeathFeature = f => ['death', 'dead', 'died'].includes(String(f || '').trim().toLowerCase());
 const byNewest = (a, b) => (b.date + (b.time || '') + b.createdAt).localeCompare(a.date + (a.time || '') + a.createdAt);
 const eventsOf = (pid, aid) => db.events.filter(e => e.projectId === pid && e.animalId === aid).sort(byNewest);
@@ -557,6 +567,7 @@ function renderGroups(pid, rows) {
     <div class="legend">
       ${colourMode ? '<span>dots = colour mark</span><span><i class="dot c dead" style="background:#ccc"></i> dead</span>'
         : '<span><i class="dot alive"></i> alive</span><span><i class="dot dead"></i> dead</span>'}
+      ${rows.some(x => isUnit(x.a)) ? '<span><i class="dot alive unit"></i> unit</span>' : ''}
       ${ct ? `<button type="button" class="btn sm ghost" id="dotMode">${colourMode ? 'Show alive / dead' : 'Show colour marks'}</button>` : ''}
     </div>
     ${keys.length ? `<div class="dishes">${keys.map(k => {
@@ -565,7 +576,7 @@ function renderGroups(pid, rows) {
       const dots = xs.slice().sort((x, y) => (statusOf(x.a) === 'dead') - (statusOf(y.a) === 'dead')).map(x => {
         const st = statusOf(x.a);
         const cols = colourMode ? markColours(traitsOf(x.m)[ct]) : [];
-        const cls = colourMode ? `dot c ${st} ${cols.length ? '' : 'nocol'}` : `dot ${st}`;
+        const cls = (colourMode ? `dot c ${st} ${cols.length ? '' : 'nocol'}` : `dot ${st}`) + (isUnit(x.a) ? ' unit' : '');
         return `<i class="${cls}" style="${dotStyle(cols)}" title="${esc(x.a.code)}"></i>`;
       }).join('');
       return `<button type="button" class="dish ${al ? '' : 'alldead'}" data-k="${esc(k)}">
@@ -594,7 +605,8 @@ function renderRows(pid, rows) {
   $('#body').innerHTML = rows.length
     ? `<ul class="idlist" id="list">${rows.map(({ m, a, ev }) => {
       const last = ev.find(e => e.kind !== 'trait');   // latest real status (property changes are shown separately)
-      const sub = [traitSummary(pid, m), m.group ? `group ${m.group}` : '', last ? `${last.feature}${last.value ? ': ' + last.value : ''} (${last.date})` : 'no entries'].filter(Boolean).join(' · ');
+      const hd = isUnit(a) ? hatchedOn(a.id) : '';
+      const sub = [isUnit(a) ? (hd ? `unit · hatched ${hd} → ${unitKids(a.id).length} IDs` : 'unit') : '', traitSummary(pid, m), m.group ? `group ${m.group}` : '', last ? `${last.feature}${last.value ? ': ' + last.value : ''} (${last.date})` : 'no entries'].filter(Boolean).join(' · ');
       return `<li class="idrow ${ui.selected.has(a.id) ? 'sel' : ''} ${statusOf(a)}" data-id="${a.id}">
         <span class="check">${I.check}</span>
         <span class="idmain"><span class="idcode">${esc(a.code)}</span><span class="idsub">${esc(sub)}</span></span>
@@ -651,6 +663,7 @@ function renderAnimal(pid, aid) {
   const others = db.members.filter(x => x.animalId === aid && x.projectId !== pid).map(x => project(x.projectId)).filter(Boolean);
   const link = id => id ? `<a href="#/p/${pid}/a/${id}">${esc(codeOf(id))}</a>` : '–';
   const st = statusOf(a);
+  const unit = isUnit(a), hd = unit ? hatchedOn(aid) : '', hk = unit ? unitKids(aid) : [];
 
   // back: to the list you came from (e.g. the opened group), not to the tiles
   const backTo = ui.pid === pid && ui.openGroup !== null ? `#/p/${pid}/g/${keyToUrl(ui.openGroup)}` : `#/p/${pid}`;
@@ -662,17 +675,20 @@ function renderAnimal(pid, aid) {
   app().innerHTML = `
     <section class="wrap ${pageSlide ? 'page-' + pageSlide : ''}">
       ${!m ? `<div class="notice"><span>This ID is not part of <b>${esc(p.name)}</b>.</span><button class="btn sm primary" id="joinBtn">Add to project</button></div>` : ''}
-      <div class="hero"><span class="pill ${st}">${st}${a.deathOn ? ' since ' + esc(a.deathOn) : ''}</span>${m && m.group ? `<span class="tag">group ${esc(m.group)}</span>` : ''}</div>
+      <div class="hero"><span class="pill ${st}">${st}${a.deathOn ? ' since ' + esc(a.deathOn) : ''}</span>${m && m.group ? `<span class="tag">group ${esc(m.group)}</span>` : ''}${unit ? `<span class="tag unit">unit</span>` : ''}${hd ? `<span class="tag">hatched ${esc(hd)} → ${hk.length} IDs</span>` : ''}</div>
       <dl class="facts">
         <dt>Group</dt><dd>${esc(m && m.group || '–')}</dd>
         ${m ? projTraits(pid).map(t => `<dt>${esc(t)}</dt><dd>${esc(traitsOf(m)[t] || '–')}</dd>`).join('') : ''}
         <dt>Origin</dt><dd>${esc(a.origin || '–')}</dd>
+        ${a.fromUnit ? `<dt>From unit</dt><dd>${link(a.fromUnit)}</dd>` : ''}
         ${a.motherId ? `<dt>Mother</dt><dd>${link(a.motherId)}</dd>` : ''}
         ${a.fatherId ? `<dt>Father</dt><dd>${link(a.fatherId)}</dd>` : ''}
         ${shownDates(pid).map(k => `<dt>${esc(dateLabel(k))}</dt><dd>${fmtDate(getDateVal(a, m, k))}</dd>`).join('')}
         <dt>${esc(dateLabel('deathOn'))}</dt><dd>${fmtDate(a.deathOn)}</dd>
       </dl>
+      ${unit && m ? `<button class="btn wide primary" id="hatchBtn">Hatch → create IDs</button>` : ''}
       <button class="btn wide" id="editBtn">Edit details</button>
+      ${hk.length ? `<h3>Hatched from this unit (${hk.length})</h3><div class="chips">${hk.map(k => `<a class="chip" href="#/p/${pid}/a/${k.id}">${esc(k.code)}</a>`).join('')}</div>` : ''}
       ${kids.length ? `<h3>Offspring (${kids.length})</h3><div class="chips">${kids.map(k => `<a class="chip" href="#/p/${pid}/a/${k.id}">${esc(k.code)}</a>`).join('')}</div>` : ''}
       ${others.length ? `<h3>Also in</h3><div class="chips">${others.map(q => `<a class="chip" href="#/p/${q.id}/a/${aid}">${esc(q.name)}</a>`).join('')}</div>` : ''}
       <h3>Status history in this project</h3>
@@ -701,6 +717,7 @@ function renderAnimal(pid, aid) {
     e.preventDefault(); goId(e.key === 'ArrowRight' ? next : prev, e.key === 'ArrowRight' ? 1 : -1);
   };
   $('#editBtn').onclick = () => editAnimalDialog(pid, aid);
+  if ($('#hatchBtn')) $('#hatchBtn').onclick = () => hatchDialog(pid, aid);
   if ($('#fab')) $('#fab').onclick = () => addStatusDialog(pid, [aid]);
   if ($('#joinBtn')) $('#joinBtn').onclick = () => joinWithPreview(pid, aid);
   app().querySelectorAll('[data-ev]').forEach(li => li.onclick = () => editEventDialog(pid, li.dataset.ev));
@@ -876,9 +893,16 @@ function autoCodes(n = 1, exclude = []) {
 
 function newIdDialog(pid, preset = {}) {
   let auto = autoCodes(1)[0];   // pre-filled suggestion
+  const p = project(pid);
+  let kind = preset.kind || p.lastKind || 'individual';   // remembers what you created last in this project
   modal({
     title: 'new id', okText: 'Create',
     body: `
+      <div class="seg kind-seg" role="group" aria-label="individual or unit">
+        <button type="button" data-kind="individual" aria-pressed="${kind === 'individual'}">Individual</button>
+        <button type="button" data-kind="unit" aria-pressed="${kind === 'unit'}">Unit</button>
+      </div>
+      <p class="hint" id="kindHint"></p>
       <div class="row2">
         <label><span>ID <span class="req">*</span></span>
           <span class="id-input">
@@ -896,15 +920,23 @@ function newIdDialog(pid, preset = {}) {
         let t = '';
         if (n > 1 && isAuto()) t = `Creates ${n} new automatic IDs (4 characters, unique).`;
         else if (isAuto()) t = 'Automatic ID – unique across all projects. Type your own ID to replace it.';
-        else if (n > 1) t = `Creates ${n} IDs: ${seriesCodes(code || 'ID', n).slice(0, 3).join(', ')} …`;
+        else if (n > 1) t = `Creates ${n} IDs: <span class="code">${esc(seriesCodes(code || 'ID', n).slice(0, 3).join(', '))} …</span>`;
         else if (code) {
           const a = animalByCode(code);
           if (a && membership(pid, a.id)) t = '⚠ This ID is already in this project.';
           else if (a) t = 'This ID exists in another project – it will be added here, and you can choose which properties to take over.';
         }
-        f.querySelector('#codeHint').textContent = t;
+        f.querySelector('#codeHint').innerHTML = t;
       };
       f.code.oninput = hint; f.count.oninput = hint;
+      const kindUi = () => {
+        f.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === kind));
+        f.querySelector('#kindHint').textContent = kind === 'unit'
+          ? 'A unit stands for several animals you can’t tell apart – e.g. a cocoon, nest or brood. Later: “Hatch → create IDs” on its page.'
+          : 'One animal you can recognise.';
+      };
+      f.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { kind = b.dataset.kind; kindUi(); });
+      kindUi();
       f.querySelector('#reroll').onclick = () => { auto = autoCodes(1)[0]; f.code.value = auto; hint(); };
       hint();
     },
@@ -922,7 +954,7 @@ function newIdDialog(pid, preset = {}) {
       codes.forEach(c => {
         let a = animalByCode(c);
         if (a && membership(pid, a.id)) { skipped++; return; }
-        if (!a) { a = { id: uid(), code: c, createdAt: new Date().toISOString() }; db.animals.push(a); created++; }
+        if (!a) { a = { id: uid(), code: c, createdAt: new Date().toISOString() }; if (kind === 'unit') a.kind = 'unit'; db.animals.push(a); created++; }
         else linked.push(a);
         // shared fields: only fill what is still empty for existing IDs
         a.origin = a.origin || fd.get('origin').trim();
@@ -934,8 +966,9 @@ function newIdDialog(pid, preset = {}) {
       });
       // IDs from other projects: one → preview with checkboxes, several → take over everything
       linked.forEach(a => { if (linked.length > 1) joinWithPreview(pid, a.id, { group, assembledOn, entered, auto: true }); });
+      p.lastKind = kind;
       save(); render();
-      const msg = [created && `${created} created`, linked.length > 1 && `${linked.length} added from other projects (properties taken over)`, skipped && `${skipped} already here`].filter(Boolean).join(', ');
+      const msg = [created && `${created} ${kind === 'unit' ? 'unit' + (created === 1 ? '' : 's') : ''} created`.replace('  ', ' '), linked.length > 1 && `${linked.length} added from other projects (properties taken over)`, skipped && `${skipped} already here`].filter(Boolean).join(', ');
       if (msg) toast(msg);
       if (linked.length === 1) setTimeout(() => joinWithPreview(pid, linked[0].id, { group, assembledOn, entered }));
       if (skipped && !created && !linked.length) return false;
@@ -987,6 +1020,67 @@ function joinWithPreview(pid, aid, { group = '', assembledOn = '', entered = {},
 function seriesCodes(prefix, n) {
   const w = Math.max(2, String(n).length);
   return Array.from({ length: n }, (_, i) => prefix + String(i + 1).padStart(w, '0'));
+}
+
+/* ----- Hatch: a unit (cocoon, nest …) → new IDs -----
+   The new IDs: fromUnit = the unit, same origin, optionally the unit's group and properties,
+   and the hatching date in your date field "hatching date" (created and shown if needed).
+   The unit gets a status "hatched" (value = number of new IDs). You can hatch again later (more IDs). */
+function hatchDialog(pid, uid_) {
+  const u = animal(uid_), um = membership(pid, uid_);
+  const props = Object.entries(traitsOf(um)).filter(([, v]) => v);
+  const hatchField = dateFields().find(n => /hatch|schlupf|schlüpf/i.test(n)) || 'hatching date';
+  const prefix = u.code + '-';
+  // continue numbering: K01-01 … K01-23, next time K01-24 …
+  const used = db.animals.map(a => a.code).filter(c => c.toUpperCase().startsWith(prefix.toUpperCase())).map(c => parseInt(c.slice(prefix.length), 10)).filter(Number.isFinite);
+  const start = used.length ? Math.max(...used) + 1 : 1;
+  const codesFor = (how, n) => {
+    if (how === 'auto') return autoCodes(n);
+    const w = Math.max(2, String(start + n - 1).length);
+    return Array.from({ length: n }, (_, i) => prefix + String(start + i).padStart(w, '0'));
+  };
+  modal({
+    title: `hatch ${u.code}`, okText: 'Create IDs',
+    body: `
+      <div class="row2">
+        <label>Hatching date<input type="date" name="date" required value="${todayStr()}"></label>
+        <label>How many IDs?<input name="n" type="number" min="1" max="500" required inputmode="numeric" placeholder="e.g. 20"></label>
+      </div>
+      <label>ID codes
+        <select name="how">
+          <option value="series">${esc(prefix)}${String(start).padStart(2, '0')}, ${esc(prefix)}${String(start + 1).padStart(2, '0')} … (from the unit)</option>
+          <option value="auto">automatic (4 characters)</option>
+        </select></label>
+      <p class="hint" id="hatchHint"></p>
+      ${um.group ? `<label class="check-line"><input type="checkbox" name="g" checked> Same group (<b>${esc(um.group)}</b>)</label>` : ''}
+      ${props.length ? `<label class="check-line"><input type="checkbox" name="pr" checked> Take over properties: ${props.map(([t, v]) => `${esc(t)} <b>${esc(v)}</b>`).join(', ')}</label>` : ''}
+      <p class="hint">Each new ID links to <b>${esc(u.code)}</b> (“from unit”, own column in the CSV) and gets the date as “${esc(hatchField)}”. <b>${esc(u.code)}</b> gets the status “${HATCH_FEATURE}”. You can hatch again later if more come.</p>`,
+    onOpen: f => {
+      const hint = () => {
+        const n = Math.max(0, Math.min(500, +f.n.value || 0));
+        f.querySelector('#hatchHint').innerHTML = n ? `Creates ${n} IDs: <span class="code">${esc(codesFor(f.how.value, Math.min(n, 3)).join(', '))}${n > 3 ? ' …' : ''}</span>` : '';
+      };
+      f.n.oninput = hint; f.how.onchange = hint; hint();
+    },
+    onOk: fd => {
+      const n = Math.max(1, Math.min(500, +fd.get('n') || 0)), date = fd.get('date') || todayStr();
+      const codes = codesFor(fd.get('how'), n);
+      if (codes.some(c => animalByCode(c))) { toast('Some of these IDs exist already – choose automatic IDs'); return false; }
+      const key = addDateField(pid, hatchField);
+      const group = fd.get('g') ? um.group : '';
+      codes.forEach(c => {
+        const a = { id: uid(), code: c, fromUnit: u.id, origin: u.origin || '', createdAt: new Date().toISOString() };
+        db.animals.push(a);
+        setDateVal(a, null, key, date);
+        joinProject(pid, a.id, group, '');
+        if (fd.get('pr')) props.forEach(([t, v]) => setTrait(pid, a.id, t, v, date, `from unit ${u.code}`));
+      });
+      db.events.push({ id: uid(), projectId: pid, animalId: u.id, feature: HATCH_FEATURE, value: String(n), date, time: nowTime(),
+        note: `${codes[0]}${n > 1 ? ' – ' + codes[n - 1] : ''}`, createdAt: new Date().toISOString() });
+      touch(pid); save(); render();
+      toast(`${n} ID${n === 1 ? '' : 's'} created from ${u.code}`);
+    },
+  });
 }
 
 function addExistingDialog(pid) {
@@ -1670,7 +1764,7 @@ function editEventDialog(pid, evId) {
    project.filter = { status:[], group:[], origin:[], mother:[], traits:{name:[values]}, has:[], missing:[] }
    Inside one row: ANY of the chosen values (OR). Between rows: ALL must match (AND).
    "" stands for "not set". */
-const emptyFilter = () => ({ status: [], group: [], origin: [], mother: [], traits: {}, has: [], missing: [] });
+const emptyFilter = () => ({ status: [], kind: [], group: [], origin: [], mother: [], traits: {}, has: [], missing: [] });
 
 /** Makes sure a project has the new filter format (converts filters of older versions). */
 function ensureFilter(p) {
@@ -1692,7 +1786,7 @@ function ensureFilter(p) {
 const inList = (list, v) => !list || !list.length || list.some(x => same(x, v));
 const hasStatus = (ev, f) => ev.some(e => e.kind !== 'trait' && same(e.feature, f));
 function matchFilter({ a, m, ev }, f) {
-  return inList(f.status, statusOf(a)) && inList(f.group, m.group || '') && inList(f.origin, a.origin || '')
+  return inList(f.status, statusOf(a)) && inList(f.kind, kindOf(a)) && inList(f.group, m.group || '') && inList(f.origin, a.origin || '')
     && inList(f.mother, codeOf(a.motherId))
     && Object.entries(f.traits).every(([t, vals]) => inList(vals, traitsOf(m)[t] || ''))
     && f.has.every(h => hasStatus(ev, h)) && f.missing.every(h => !hasStatus(ev, h));
@@ -1704,6 +1798,7 @@ function filterChips(p) {
   const show = v => v === '' ? 'not set' : v;
   const add = (label, list, clear) => { if (list.length) out.push({ label: `${label}: ${list.map(show).join(', ')}`, clear }); };
   if (f.status.length) out.push({ label: f.status.join(' / '), clear: () => f.status = [] });
+  if (f.kind && f.kind.length) out.push({ label: f.kind.map(k => k === 'unit' ? 'units' : 'individuals').join(' / '), clear: () => f.kind = [] });
   add('group', f.group, () => f.group = []);
   Object.entries(f.traits).forEach(([t, vals]) => add(t, vals, () => delete f.traits[t]));
   add('origin', f.origin, () => f.origin = []);
@@ -1731,6 +1826,7 @@ function filterDialog(pid) {
   const feats = sortNat(uniq(all.flatMap(x => x.ev.filter(e => e.kind !== 'trait').map(e => e.feature)))).filter(f => !isDeathFeature(f));
   const sections = [
     { title: 'alive / dead', path: ['status'], opts: [['alive', 'alive'], ['dead', 'dead']] },
+    ...(all.some(x => isUnit(x.a)) ? [{ title: 'individual / unit', path: ['kind'], opts: [['individual', 'individuals'], ['unit', 'units (cocoon, nest …)']] }] : []),
     { title: 'group', path: ['group'], opts: valuesOf(x => x.m.group) },
     ...projTraits(pid).map(t => ({ title: t, path: ['traits', t], opts: valuesOf(x => traitsOf(x.m)[t]) })),
     { title: 'origin', path: ['origin'], opts: valuesOf(x => x.a.origin) },
@@ -1739,7 +1835,7 @@ function filterDialog(pid) {
     { title: 'missing status', path: ['missing'], opts: feats.map(f => [f, 'no ' + f]) },
   ].filter(s => s.opts.length && s.opts.length <= 60);
 
-  const listOf = path => path[0] === 'traits' ? (draft.traits[path[1]] = draft.traits[path[1]] || []) : draft[path[0]];
+  const listOf = path => path[0] === 'traits' ? (draft.traits[path[1]] = draft.traits[path[1]] || []) : (draft[path[0]] = draft[path[0]] || []);
   const isOn = (s, v) => listOf(s.path).some(x => same(x, v));
 
   modal({
@@ -1819,33 +1915,47 @@ const slug = s => String(s).trim().replace(/[^\wäöüÄÖÜß-]+/g, '_').replac
  */
 function buildCsvFiles(pid, onlyVisible) {
   const p = project(pid);
-  const rows = visibleMembers(pid, { ignoreFilters: !onlyVisible });
-  // death already has its own column (death_date), so it gets no extra columns here
-  // properties get their own columns (current value), so their history entries get no extra columns here
-  const feats = sortNat(uniq(rows.flatMap(r => r.ev.filter(e => e.kind !== 'trait').map(e => e.feature)))).filter(f => !isDeathFeature(f));
+  const all = visibleMembers(pid, { ignoreFilters: !onlyVisible });
+  const rows = all.filter(x => !isUnit(x.a)), units = all.filter(x => isUnit(x.a));
 
-  const par = rows.some(r => r.a.motherId || r.a.fatherId);   // mother/father columns only if used
-  const head = ['id', 'group', 'status', ...projTraits(pid).map(colName), ...shownDates(pid).map(k => dateCol(dateLabel(k))), dateCol(dateLabel('deathOn')), 'origin', ...(par ? ['mother', 'father'] : []), 'n_entries'];
-  feats.forEach(f => { const c = colName(f); head.push(`${c}_last_value`, `${c}_last_date`, `${c}_n`); });
-  const wide = [head, ...rows.map(({ a, m, ev }) => {
-    const r = [a.code, m.group, statusOf(a), ...projTraits(pid).map(t => traitsOf(m)[t] || ''), ...shownDates(pid).map(k => getDateVal(a, m, k)), a.deathOn, a.origin, ...(par ? [codeOf(a.motherId), codeOf(a.fatherId)] : []), ev.length];
-    feats.forEach(f => {
-      const fe = ev.filter(e => e.kind !== 'trait' && same(e.feature, f));
-      r.push(fe[0] ? fe[0].value : '', fe[0] ? fe[0].date : '', fe.length);
-    });
-    return r;
-  })];
+  /** one row per ID (wide): base data + for every status: last value, last date, count */
+  const wideTable = (rows, idCol, extraHead = [], extra = () => []) => {
+    // death already has its own column (death_date), so it gets no extra columns here
+    // properties get their own columns (current value), so their history entries get no extra columns here
+    const feats = sortNat(uniq(rows.flatMap(r => r.ev.filter(e => e.kind !== 'trait').map(e => e.feature)))).filter(f => !isDeathFeature(f));
+    const par = rows.some(r => r.a.motherId || r.a.fatherId);   // mother/father columns only if used
+    const head = [idCol, 'group', 'status', ...projTraits(pid).map(colName), ...shownDates(pid).map(k => dateCol(dateLabel(k))), dateCol(dateLabel('deathOn')), 'origin', ...(par ? ['mother', 'father'] : []), ...extraHead, 'n_entries'];
+    feats.forEach(f => { const c = colName(f); head.push(`${c}_last_value`, `${c}_last_date`, `${c}_n`); });
+    return [head, ...rows.map(x => {
+      const { a, m, ev } = x;
+      const r = [a.code, m.group, statusOf(a), ...projTraits(pid).map(t => traitsOf(m)[t] || ''), ...shownDates(pid).map(k => getDateVal(a, m, k)), a.deathOn, a.origin, ...(par ? [codeOf(a.motherId), codeOf(a.fatherId)] : []), ...extra(x), ev.length];
+      feats.forEach(f => {
+        const fe = ev.filter(e => e.kind !== 'trait' && same(e.feature, f));
+        r.push(fe[0] ? fe[0].value : '', fe[0] ? fe[0].date : '', fe.length);
+      });
+      return r;
+    })];
+  };
+  /** one row per entry (long / "tidy") – best for R */
+  const longTable = (rows, idCol) => {
+    const long = [[idCol, 'group', 'date', 'time', 'status', 'value', 'note', 'type', 'entered_at']];
+    rows.forEach(({ a, m, ev }) => ev.slice().reverse().forEach(e =>
+      long.push([a.code, m.group, e.date, e.time, e.feature, e.value, e.note, e.kind === 'trait' ? 'property' : 'status', e.createdAt])));
+    return long;
+  };
 
-  const long = [['id', 'group', 'date', 'time', 'status', 'value', 'note', 'type', 'entered_at']];
-  rows.forEach(({ a, m, ev }) => ev.slice().reverse().forEach(e =>
-    long.push([a.code, m.group, e.date, e.time, e.feature, e.value, e.note, e.kind === 'trait' ? 'property' : 'status', e.createdAt])));
-
+  const fromUnit = rows.some(x => x.a.fromUnit);   // "from_unit" column only if used
   const base = `${slug(p.name)}_${todayStr()}`;
   const type = 'text/csv';
-  return [
-    new File([toCsv(wide)], `${base}_ids.csv`, { type }),
-    new File([toCsv(long)], `${base}_entries.csv`, { type }),
+  const files = [
+    new File([toCsv(wideTable(rows, 'id', fromUnit ? ['from_unit'] : [], x => fromUnit ? [codeOf(x.a.fromUnit)] : []))], `${base}_ids.csv`, { type }),
+    new File([toCsv(longTable(rows, 'id'))], `${base}_entries.csv`, { type }),
   ];
+  // units (cocoons, nests …) get their own two files – join them in R with ids$from_unit = units$unit
+  if (units.length) files.push(
+    new File([toCsv(wideTable(units, 'unit', ['hatched_on', 'n_hatched'], x => [hatchedOn(x.a.id), unitKids(x.a.id).length]))], `${base}_units.csv`, { type }),
+    new File([toCsv(longTable(units, 'unit'))], `${base}_unit_entries.csv`, { type }));
+  return files;
 }
 
 function download(file) {
@@ -1870,12 +1980,14 @@ async function shareFiles(files, title) {
 function exportDialog(pid) {
   const p = project(pid);
   const total = membersOf(pid).length, shown = visibleMembers(pid).length;
+  const hasUnits = membersOf(pid).some(m => isUnit(animal(m.animalId)));
   modal({
     title: `export · ${p.name}`, okText: null,
     body: `
-      <p class="muted" style="margin:0">Creates two CSV files:<br>
+      <p class="muted" style="margin:0">Creates ${hasUnits ? 'four' : 'two'} CSV files:<br>
         <b>…_ids.csv</b> – one row per ID (base data + latest value of every status)<br>
-        <b>…_entries.csv</b> – one row per status entry (best for R / statistics)</p>
+        <b>…_entries.csv</b> – one row per status entry (best for R / statistics)
+        ${hasUnits ? `<br><b>…_units.csv</b> and <b>…_unit_entries.csv</b> – the same for the units (cocoons, nests …). In R: join with <code>from_unit</code>.` : ''}</p>
       ${shown !== total ? `<label class="check-line"><input type="checkbox" name="only"> Only the ${shown} IDs matching search / filters (of ${total})</label>` : ''}
       <button type="button" class="btn primary" id="shareBtn">${I.share} Share (mail, Google Drive …)</button>
       <button type="button" class="btn" id="dlBtn">Download to this device</button>

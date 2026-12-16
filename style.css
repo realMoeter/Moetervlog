@@ -344,7 +344,7 @@ label, legend, .btn, .fab, .seg button, .menu-item, .eyebrow, h3, .fsec-t, .fact
 .summary, .card-meta, .dish-count, .legend, .hint, .empty, .notice, .banner, .dlg-body > p, .pill {
   text-transform: lowercase;
 }
-input, select, textarea, option, b, strong { text-transform: none; }
+input, select, textarea, option, b, strong, .code { text-transform: none; }
 input::placeholder, textarea::placeholder { text-transform: lowercase; }
 #toast::first-letter { text-transform: lowercase; }
 
@@ -402,3 +402,9 @@ dialog #toast.show { transform: translateX(-50%) translateY(0); }
   font-size: 1.7rem; line-height: 1; cursor: pointer; }
 .tb-step:active { background: rgba(255,255,255,.15); }
 .tb-step:disabled { opacity: .3; cursor: default; }
+
+/* ----- Units (cocoon, nest …) ----- */
+.dot.unit { border-radius: 3px; }
+.tag.unit { background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 650; }
+.kind-seg { display: flex; width: 100%; }
+.kind-seg button { flex: 1; padding: 7px 8px; }

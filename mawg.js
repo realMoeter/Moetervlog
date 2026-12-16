@@ -95,7 +95,7 @@
       { target: '.idrow', text: 'Tap an ID to open it. Hold one to select several – then add one status to all of them.' },
       { target: '#search', text: 'Search for an ID.' },
       { target: '#filterBtn', text: 'Filter: tap the values you want. Several in one row = any of them, different rows = all must match.' },
-      { target: '#fab', text: 'New ID: you get an automatic 4-character ID – or type your own.' },
+      { target: '#fab', text: 'New ID: you get an automatic 4-character ID – or type your own. Watching cocoons or nests you can’t tell apart? Choose “unit” in there.' },
       { target: '#topbar [aria-label="Statistics"]', text: 'Statistics: quick charts of your data – to see what is going on while the experiment runs.' },
       { target: '#topbar [aria-label="Export CSV"]', text: 'Export: two CSV files – one row per ID, and one row per entry (best for R).' },
       { target: '#topbar [aria-label="Project menu"]', text: 'Project menu: ID details (properties and which dates you need), status types (here you give them a data type – number, yes / no or categories), add an existing ID, close the project …' },
@@ -110,6 +110,7 @@
     ],
     animal: [
       { target: '.facts', text: 'The details of this ID. Group, properties and the assembling date belong to this project – origin and the other dates are shared by all projects. Which ones you see: ⋮ → ID details.' },
+      { target: '#hatchBtn', text: 'This is a unit – a cocoon, nest or brood. When it hatches, tap here: I create the new IDs, link them to this unit and give them its group, properties and the hatching date.' },
       { target: '#editBtn', text: 'Change the details here – and add your own dates, like the hatching date. Property changes go into the history with their date.' },
       { target: '.tb-step-wrap', text: 'Go to the previous or next ID of your list with ‹ › – or swipe left / right (arrow keys on a computer).' },
       { target: '.timeline', text: 'The history in this project. Tap an entry to fix or delete it.' },

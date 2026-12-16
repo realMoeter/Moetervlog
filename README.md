@@ -118,6 +118,17 @@ Each project **ticks which dates it shows**: unticked dates disappear from the I
 Every date can be renamed (the CSV column follows the name); own dates can also be removed everywhere.
 New projects show collecting and assembling date; tick more in ⋮ → ID details.
 
+### Units: cocoons, nests, broods
+Some things you watch as a whole, without telling the animals apart – e.g. a cocoon before it hatches.
+- **New ID → Unit (cocoon, nest …)** creates a unit. It works like an ID: statuses (e.g. your treatment), group (optional), properties. Units show as small squares on the tiles.
+- On the unit's page: **Hatch → create IDs**. Enter the hatching date and how many spiders you can tell apart.
+  The new IDs are called e.g. `K01-01, K01-02 …` (or automatic), link to the unit (**from unit**), can take over its group and properties,
+  and get the date in your date field **hatching date** (created if needed). The unit gets the status **hatched** and stays visible, marked "hatched → n IDs".
+  More hatch later? Hatch again – numbering continues.
+- Filter: *individual / unit*.
+- Export: units get their own files `…_units.csv` (with `hatched_on`, `n_hatched`) and `…_unit_entries.csv`; `…_ids.csv` gets a column `from_unit`.
+  In R: `ids |> left_join(units, by = c("from_unit" = "unit"), suffix = c("", "_unit"))` puts the cocoon's treatment next to every spider.
+
 ### Statistics (per project)
 The chart button in the project's top bar opens quick charts – to see what is going on while the experiment runs (the real analysis stays in R).
 Choose **show** (a status, a property or alive / dead) and **by** (group, property, origin …). The chart is picked like in a stats course:
@@ -156,8 +167,8 @@ The app reminds you when changes are 5 days old and still not in a backup. *Rest
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v33'` in `sw.js` → `v34`,
-   and `const APP_VERSION = 33` at the top of `app.js` → `34`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v34'` in `sw.js` → `v35`,
+   and `const APP_VERSION = 34` at the top of `app.js` → `35`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 
