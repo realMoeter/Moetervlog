@@ -111,6 +111,11 @@ The status history stays in the old project (link "Also in" on the ID page).
 
 The CSV export of a project contains only that project's data.
 
+### Own date fields (e.g. hatching date)
+Besides collecting date and death, an ID can have your own dates – e.g. **hatching date**.
+Add one in **edit details → add your own date**, or manage the list under ⋮ → **own date fields** (rename / remove).
+Like the collecting date they belong to the ID and are **shared by all projects**. In `ids.csv` each gets its own column (e.g. `hatching_date`).
+
 ### Statistics (per project)
 The chart button in the project's top bar opens quick charts – to see what is going on while the experiment runs (the real analysis stays in R).
 Choose **show** (a status, a property or alive / dead) and **by** (group, property, origin …). The chart is picked like in a stats course:
@@ -149,8 +154,8 @@ The app reminds you when changes are 5 days old and still not in a backup. *Rest
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v31'` in `sw.js` → `v32`,
-   and `const APP_VERSION = 31` at the top of `app.js` → `32`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v32'` in `sw.js` → `v33`,
+   and `const APP_VERSION = 32` at the top of `app.js` → `33`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 

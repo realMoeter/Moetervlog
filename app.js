@@ -13,8 +13,9 @@
    Data model (all saved as one JSON object in the browser's storage):
      projects : { id, name, features:[…], traits:[…], filter:{…}, closedAt, closeLog:[…], createdAt, updatedAt }
                 traits = this project's list of properties (colour mark, sex …)
-     animals  : { id, code, origin, motherId, fatherId, collectedOn, deathOn }
-                → one entry per real individual, SHARED by all projects (origin, collecting date, death)
+     animals  : { id, code, origin, motherId, fatherId, collectedOn, deathOn, dates:{name:date} }
+                → one entry per real individual, SHARED by all projects (origin, collecting date, death,
+                  and your own date fields like "hatching date" – their names are in db.dateFields)
      members  : { projectId, animalId, group, assembledOn, traits:{name:value}, joinedAt }
                 → "this ID takes part in this project" + everything that belongs to the project:
                   group, assembling date and the PROPERTIES (since version 11 per project).
@@ -28,7 +29,7 @@
 // ---------------------------------------------------------------------
 // 1. DATA
 // ---------------------------------------------------------------------
-const APP_VERSION = 31;   // shown in Settings – raise together with the number in sw.js
+const APP_VERSION = 32;   // shown in Settings – raise together with the number in sw.js
 const STORE_KEY = 'moetervlog-data-v1';
 const SETTINGS_KEY = 'moetervlog-settings-v1';
 const DEFAULT_FEATURES = ['weight', 'molt', 'egg sac', 'feeding', 'behaviour', 'death'];
@@ -111,6 +112,13 @@ const membership = (pid, aid) => db.members.find(m => m.projectId === pid && m.a
 const membersOf = pid => db.members.filter(m => m.projectId === pid);
 const codeOf = id => (animal(id) || {}).code || '';
 const statusOf = a => (a && a.deathOn ? 'dead' : 'alive');      // every ID starts alive
+/** your own date fields (e.g. hatching date) – shared by all projects, like the collecting date */
+const dateFields = () => (db.dateFields = db.dateFields || []);
+const datesOf = a => (a && a.dates) || {};
+function setDate(a, name, value) {
+  a.dates = a.dates || {};
+  if (value) a.dates[name] = value; else delete a.dates[name];
+}
 const isDeathFeature = f => ['death', 'dead', 'died'].includes(String(f || '').trim().toLowerCase());
 const byNewest = (a, b) => (b.date + (b.time || '') + b.createdAt).localeCompare(a.date + (a.time || '') + a.createdAt);
 const eventsOf = (pid, aid) => db.events.filter(e => e.projectId === pid && e.animalId === aid).sort(byNewest);
@@ -638,6 +646,7 @@ function renderAnimal(pid, aid) {
         ${a.fatherId ? `<dt>Father</dt><dd>${link(a.fatherId)}</dd>` : ''}
         <dt>Collecting date</dt><dd>${fmtDate(a.collectedOn)}</dd>
         <dt>Assembling date</dt><dd>${fmtDate(m && m.assembledOn)}</dd>
+        ${dateFields().map(n => `<dt>${esc(n)}</dt><dd>${fmtDate(datesOf(a)[n])}</dd>`).join('')}
         <dt>Death</dt><dd>${fmtDate(a.deathOn)}</dd>
       </dl>
       <button class="btn wide" id="editBtn">Edit details</button>
@@ -698,6 +707,7 @@ function projectMenu(pid) {
     { label: 'Add an existing ID', sub: 'An ID from another project – you choose which properties to take over', fn: () => addExistingDialog(pid) },
     { label: 'Status types', sub: 'Suggestions shown when adding a status', fn: () => featuresDialog(pid) },
     { label: 'Properties', sub: 'Lasting details like colour mark or sex (this project)', fn: () => traitsDialog(pid) },
+    { label: 'Own date fields', sub: 'Dates like the hatching date – shared by all projects', fn: () => dateFieldsDialog() },
     p.closedAt
       ? { label: 'Reopen project', sub: `Closed on ${p.closedAt} – moves back to the running projects`, fn: () => reopenProject(pid) }
       : { label: 'Close project', sub: 'Moves it to “Closed” on the start screen – still editable', fn: () => closeProjectDialog(pid) },
@@ -801,6 +811,7 @@ function idFields(pid, d = {}) {
     <div class="row2">
       <label>Collecting date<input type="date" name="collectedOn" value="${esc(d.collectedOn || '')}"></label>
       <label>Assembling date<input type="date" name="assembledOn" value="${esc(d.assembledOn || '')}"></label>
+      ${dateFields().map((n, i) => `<label>${esc(n)}<input type="date" name="date-${i}" value="${esc((d.dates || {})[n] || '')}"></label>`).join('')}
     </div>
     ${datalist('dl-groups', groupsOf(pid))}${datalist('dl-origins', origins())}`;
 }
@@ -813,6 +824,8 @@ function traitFields(pid, values) {
     <label>${esc(t)}<input name="trait-${i}" list="dl-trait-${i}" autocomplete="off" value="${esc(values[t] || '')}"></label>
     ${datalist(`dl-trait-${i}`, traitValues(t))}`).join('');
 }
+/** Read the own date fields back: [[name, value], …] */
+const readDates = fd => dateFields().map((n, i) => [n, fd.get(`date-${i}`) || '']);
 /** Read the property inputs back: [[name, value], …] */
 const readTraits = (pid, fd) => projTraits(pid).map((t, i) => [t, (fd.get(`trait-${i}`) || '').trim()]);
 
@@ -894,6 +907,7 @@ function newIdDialog(pid, preset = {}) {
         // shared fields: only fill what is still empty for existing IDs
         a.origin = a.origin || fd.get('origin').trim();
         a.collectedOn = a.collectedOn || fd.get('collectedOn');
+        readDates(fd).forEach(([n, v]) => { if (v && !datesOf(a)[n]) setDate(a, n, v); });
         if (linked.includes(a)) return;            // existing IDs: properties via take-over below
         joinProject(pid, a.id, group, assembledOn);
         Object.entries(entered).forEach(([t, v]) => setTrait(pid, a.id, t, v));
@@ -981,6 +995,9 @@ function editAnimalDialog(pid, aid, seq = null) {
     a.origin = fd.get('origin').trim();
     a.collectedOn = fd.get('collectedOn');
     a.deathOn = fd.get('deathOn');
+    readDates(fd).forEach(([n, v]) => setDate(a, n, v));
+    const nd = (fd.get('newDateName') || '').trim();
+    if (nd) setDate(a, addDateField(nd), fd.get('newDateValue'));
     if (mem) {
       const tDate = fd.get('traitDate') || todayStr();
       readTraits(pid, fd).forEach(([t, v]) => setTrait(pid, aid, t, v, tDate));
@@ -993,8 +1010,15 @@ function editAnimalDialog(pid, aid, seq = null) {
   };
   modal({
     title: `edit ${a.code}`,
-    body: `${idFields(pid, { group: m.group, traits: traitsOf(mem), noTraits: !mem, origin: a.origin, collectedOn: a.collectedOn, assembledOn: m.assembledOn })}
+    body: `${idFields(pid, { group: m.group, traits: traitsOf(mem), noTraits: !mem, origin: a.origin, collectedOn: a.collectedOn, assembledOn: m.assembledOn, dates: datesOf(a) })}
       <label>Death date (empty = alive)<input type="date" name="deathOn" value="${esc(a.deathOn || '')}"></label>
+      <fieldset><legend>Add your own date</legend>
+        <div class="row2">
+          <label>Name<input name="newDateName" autocomplete="off" placeholder="e.g. hatching date" list="dl-datefields"></label>
+          <label>Date<input type="date" name="newDateValue"></label>
+        </div>
+        ${datalist('dl-datefields', ['hatching date', 'moulting to adult', 'egg sac laid'].filter(x => !dateFields().some(n => same(n, x))))}
+      </fieldset>
       ${mem ? `<fieldset><legend>Add a new property</legend>
         <div class="row2">
           <label>Name<input name="newTrait" autocomplete="off" placeholder="e.g. morph"></label>
@@ -1002,7 +1026,7 @@ function editAnimalDialog(pid, aid, seq = null) {
         </div>
       </fieldset>
       <label>Date of property changes<input type="date" name="traitDate" value="${todayStr()}"></label>` : ''}
-      <p class="hint">Group, assembling date and properties belong to this project. Origin, collecting date and death are shared by all projects of this ID. Property changes are written into this project's history.</p>`,
+      <p class="hint">Group, assembling date and properties belong to this project. Origin, collecting date, death and your own dates are shared by all projects of this ID. Property changes are written into this project's history.</p>`,
     onOpen: f => {
       if (!strip) return;
       f.oninput = () => { dirty = true; };
@@ -1111,6 +1135,53 @@ function traitsDialog(pid) {
       const v = fd.get('t').trim();
       if (!v) return true;
       addTrait(pid, v); save(); render(); traitsDialog(pid); return false;
+    },
+  });
+}
+
+/* ----- Own date fields (e.g. hatching date): one list for ALL projects, the dates belong to the ID ----- */
+function addDateField(name) {
+  const have = dateFields().find(n => same(n, name));
+  if (have) return have;
+  dateFields().push(name); return name;
+}
+function dateFieldsDialog() {
+  const list = dateFields();
+  modal({
+    title: 'own date fields', okText: 'Add',
+    body: `<p class="muted" style="margin:0">Dates of an ID besides collecting and death, e.g. hatching date. Like the collecting date they belong to the ID and are shared by <b>all</b> projects. In the CSV each gets its own column.</p>
+      <div>${list.map((n, i) => `<div class="frow"><span>${esc(n)}</span><span>
+        <button type="button" class="btn sm ghost" data-ren="${i}">Rename</button>
+        <button type="button" class="btn sm ghost" data-rm="${i}">Remove</button></span></div>`).join('') || '<p class="muted">No own date fields yet.</p>'}</div>
+      <label>New date field<input name="n" autocomplete="off" placeholder="e.g. hatching date" list="dl-df"></label>
+      ${datalist('dl-df', ['hatching date', 'moulting to adult', 'egg sac laid'].filter(x => !list.some(n => same(n, x))))}`,
+    onOpen: f => {
+      f.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+        const n = list[+b.dataset.rm], used = db.animals.filter(a => datesOf(a)[n]).length;
+        confirmBox(`remove “${n}”?`, used ? `<b>${used}</b> ID${used === 1 ? ' has' : 's have'} a “${esc(n)}” date – in all projects. These dates are deleted.` : 'No ID has this date yet.', 'Remove', () => {
+          db.dateFields = list.filter(x => x !== n);
+          db.animals.forEach(a => { if (a.dates) delete a.dates[n]; });
+          save(); render(); dateFieldsDialog();
+        });
+      });
+      f.querySelectorAll('[data-ren]').forEach(b => b.onclick = () => {
+        const old = list[+b.dataset.ren];
+        modal({
+          title: 'rename date field', body: `<label>Name<input name="n" required value="${esc(old)}"></label>`,
+          onOk: fd => {
+            const n = fd.get('n').trim();
+            if (list.some(x => x !== old && same(x, n))) { toast('This date field already exists'); return false; }
+            list[list.indexOf(old)] = n;
+            db.animals.forEach(a => { if (a.dates && old in a.dates) { a.dates[n] = a.dates[old]; delete a.dates[old]; } });
+            save(); render(); setTimeout(dateFieldsDialog);
+          },
+        });
+      });
+    },
+    onOk: fd => {
+      const v = fd.get('n').trim();
+      if (!v) return true;
+      addDateField(v); save(); render(); dateFieldsDialog(); return false;
     },
   });
 }
@@ -1705,6 +1776,7 @@ function toCsv(rows) {
   return '﻿' + rows.map(r => r.map(cell).join(sep)).join('\r\n');  // ﻿ lets Excel read umlauts
 }
 const colName = f => String(f).trim().toLowerCase().replace(/[^a-z0-9äöüß]+/g, '_').replace(/^_+|_+$/g, '') || 'status';
+const dateCol = n => { const c = colName(n); return /date|_on$/.test(c) ? c : c + '_date'; };
 const slug = s => String(s).trim().replace(/[^\wäöüÄÖÜß-]+/g, '_').replace(/^_+|_+$/g, '') || 'project';
 
 /**
@@ -1720,10 +1792,10 @@ function buildCsvFiles(pid, onlyVisible) {
   const feats = sortNat(uniq(rows.flatMap(r => r.ev.filter(e => e.kind !== 'trait').map(e => e.feature)))).filter(f => !isDeathFeature(f));
 
   const par = rows.some(r => r.a.motherId || r.a.fatherId);   // mother/father columns only if used
-  const head = ['id', 'group', 'status', ...projTraits(pid).map(colName), 'collecting_date', 'assembling_date', 'death_date', 'origin', ...(par ? ['mother', 'father'] : []), 'n_entries'];
+  const head = ['id', 'group', 'status', ...projTraits(pid).map(colName), 'collecting_date', ...dateFields().map(dateCol), 'assembling_date', 'death_date', 'origin', ...(par ? ['mother', 'father'] : []), 'n_entries'];
   feats.forEach(f => { const c = colName(f); head.push(`${c}_last_value`, `${c}_last_date`, `${c}_n`); });
   const wide = [head, ...rows.map(({ a, m, ev }) => {
-    const r = [a.code, m.group, statusOf(a), ...projTraits(pid).map(t => traitsOf(m)[t] || ''), a.collectedOn, m.assembledOn, a.deathOn, a.origin, ...(par ? [codeOf(a.motherId), codeOf(a.fatherId)] : []), ev.length];
+    const r = [a.code, m.group, statusOf(a), ...projTraits(pid).map(t => traitsOf(m)[t] || ''), a.collectedOn, ...dateFields().map(n => datesOf(a)[n] || ''), m.assembledOn, a.deathOn, a.origin, ...(par ? [codeOf(a.motherId), codeOf(a.fatherId)] : []), ev.length];
     feats.forEach(f => {
       const fe = ev.filter(e => e.kind !== 'trait' && same(e.feature, f));
       r.push(fe[0] ? fe[0].value : '', fe[0] ? fe[0].date : '', fe.length);
