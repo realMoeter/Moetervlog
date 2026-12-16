@@ -90,7 +90,7 @@ Done – the app now opens from the home screen, also in the lab without Wi-Fi.
   They appear on the ID page, in the ID list, as filter "Property is", and as own columns in `…_ids.csv`.
   Change them via *Edit details* or for many IDs at once: hold → select → **Set…**. Every change is written into the history
   with its date (e.g. "colour mark: red-blue – changed from yellow"), so re-marking after a molt stays traceable.
-  Manage the list of this project: project menu ⋮ → *Properties*, or a new one directly in *Edit details*.
+  Manage the list of this project: project menu ⋮ → *ID details*, or a new one directly in *Edit details*.
 - **Status types**: project menu ⋮ → *Status types*. They appear as quick buttons. Any new type you type is added automatically.
   Tap a status type there to give it a **data type**: *number* (number keyboard, optional unit and "whole numbers only";
   a decimal comma like 23,4 is saved as 23.4), *yes / no* for checks ("yes" is pre-selected; enter only the animals where it happened, then **✓ finish check** sets all other living IDs of the view to "no" for that day – so your data shows "checked, nothing happened" instead of a gap), *category* (fixed values to pick
@@ -111,10 +111,12 @@ The status history stays in the old project (link "Also in" on the ID page).
 
 The CSV export of a project contains only that project's data.
 
-### Own date fields (e.g. hatching date)
-Besides collecting date and death, an ID can have your own dates – e.g. **hatching date**.
-Add one in **edit details → add your own date**, or manage the list under ⋮ → **own date fields** (rename / remove).
-Like the collecting date they belong to the ID and are **shared by all projects**. In `ids.csv` each gets its own column (e.g. `hatching_date`).
+### Dates of an ID (⋮ → ID details)
+Built in: **collecting date** (shared by all projects), **assembling date** (this project only) and **death** (always shown – alive / dead depends on it).
+Add your own, e.g. **hatching date** – in *edit details → add your own date* or under ⋮ → **ID details → dates**. Own dates belong to the ID and are shared by all projects.
+Each project **ticks which dates it shows**: unticked dates disappear from the ID page, the edit window and this project's CSV, but their values are kept.
+Every date can be renamed (the CSV column follows the name); own dates can also be removed everywhere.
+New projects show collecting and assembling date; tick more in ⋮ → ID details.
 
 ### Statistics (per project)
 The chart button in the project's top bar opens quick charts – to see what is going on while the experiment runs (the real analysis stays in R).
@@ -154,8 +156,8 @@ The app reminds you when changes are 5 days old and still not in a backup. *Rest
 ## 6. Changing / improving the app
 
 1. Change a file (on GitHub you can click a file → pencil icon ✏ → edit → *Commit changes*; or edit locally and upload again).
-2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v32'` in `sw.js` → `v33`,
-   and `const APP_VERSION = 32` at the top of `app.js` → `33`.
+2. Raise the version number in **two** places: `const CACHE = 'moetervlog-v33'` in `sw.js` → `v34`,
+   and `const APP_VERSION = 33` at the top of `app.js` → `34`.
 3. Wait 1–2 minutes, then open the app on the phone **with internet**, close it completely and open it again.
    Check under ⋮ (Settings) on the start screen: the bottom line shows the running **app version**.
 
